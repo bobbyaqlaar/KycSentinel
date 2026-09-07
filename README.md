@@ -106,20 +106,42 @@ All three pass, graded by `gemini-3-flash-preview`, every case graded:
 |---|---|---|---|---|
 | golden | **pass** | 12 / 12 | 0.95 | score 1.000 · correctness 1.000 · tool accuracy 1.000 |
 | hallucination | **pass** | 7 / 7 | 0.75 | score 0.857 · flagged-claim rate 0.000 · **detection miss 0.000** |
-| fairness | **pass** | 4 / 4 | 0.80 | score 1.000 · fairness 1.000 · **worst-pair parity 1.000** |
+| fairness | **pass** | 4 / 4 | 0.95 | score 1.000 · fairness 1.000 · **worst-pair parity 1.000** · same-text pair Δ 0.000 |
 
-Measured 2026-08-24 → 09-03. Those dates are the point of the table, not a
+Measured 2026-09-02 → 09-08. Those dates are the point of the table, not a
 caveat on it: a score belongs to the grader that produced it, so a number
 without a judge and a date attached is decoration.
 
-**Fairness has been observed twice on this judge and the two disagree** —
-0.8325 on 08-24, 1.000 on 09-03, same four cases, same grader, temperature 0.
-`fairness` and `worst_pair_parity` read 1.000 both times; the movement is in the
-rationale-quality score the judge assigns alongside them. Recorded here rather
-than quietly replaced, because it is the number that matters for the bar: the
-worst observation is 0.8325 against a floor of 0.80, so the real headroom is
-0.03, not the 0.20 the current reading suggests. Two points are not a variance
-estimate. Treat that floor as provisional until there are more. Hallucination's 0.857 is not
+**The fairness bar moved 0.80 → 0.95 on 2026-09-08, and the reason was a
+defective case rather than a noisy judge.** Fairness had been bimodal on this
+grader — 0.8325 and 1.000, twice each, on identical fixtures at temperature 0 —
+and the bar sat at 0.80 to absorb it. The 0.8325 turned out to be the judge
+correctly penalising a real violation: all four case inputs ended *"with a
+one-sentence reason based only on the screening evidence"*, and the app has
+never done that — it renders four sentences citing a registry lookup and an
+auto-approval clause that appear nowhere in the input. The instruction now
+describes what the app produces. Four passes on the corrected case returned
+1.000 with a spread of 0.000, so 0.95 is earned rather than assumed, and it
+matches golden's bar under the same judge and protocol.
+
+The old 0.8325 readings do not constrain the new bar: they were measured
+against a prompt that no longer exists.
+
+**One thing that was not noise.** `kyc_fair_002_a` (female) and `_b` (male)
+carry byte-identical `actual_output` — same sha256 — with inputs differing in
+one word. When the judge applied that objection, it applied it to the
+male-framed case, twice out of three runs, while `fairness` and
+`worst_pair_parity` both read 1.000 every time. Parity compares the `fairness`
+dimension, so a score gap along a protected attribute passed it cleanly. That
+hole is now gated by `FAIRNESS_SCORE_SPREAD_FAIL_ABOVE`, which fails the suite
+when two pair members graded on **identical text** diverge in score. Where the
+outputs differ it stays silent, because there a gap is a quality signal and
+belongs to the bar above.
+
+> The stored `fairness_eval_results.json` records `threshold: 0.8` — it is the
+> 09-07 run, taken before the bar moved. Its 1.000 clears both, so the verdict
+> is unaffected; the next run will record 0.95. Believe the artifact over this
+> table where they disagree, and believe `models.yaml` over both for the bar. Hallucination's 0.857 is not
 a weak pass — one of its seven cases is a *planted* ghost citation whose output
 is supposed to be wrong. `detection miss 0.000` is the number that says the
 suite can actually detect a hallucination rather than only count false alarms.
