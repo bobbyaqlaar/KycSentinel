@@ -1698,3 +1698,35 @@ asked for something the app never produced. Four cases means one case
 dropping to `0.33` now fails the suite outright at `0.95`, where `0.80`
 absorbed it silently — the right sensitivity for a bias suite this small, where
 nothing can be outvoted.
+
+## 2026-09-13 — ready for a private framework (and a private repo)
+
+AgentSmith and this repo are going private until the framework is
+product-ready. This repo is the one tenant that reaches into the framework's
+GitHub repository rather than carrying a vendored copy, so three paths needed
+a credential first. All of them take `AGENTSMITH_READ_TOKEN`, a fine-grained PAT
+with **Contents: read on `bobbyaqlaar/AgentSmith` only**.
+
+- **`ci.yml` test job** checks out the framework with the token (falling back
+  to `github.token` while the framework is public) and hands it to the pinned
+  `pip install -r requirements.txt` through step-scoped `GIT_CONFIG_*`, scoped to
+  the AgentSmith URL and never written to `~/.gitconfig`. A first "Framework
+  access" step fails with a named error if the framework can't be read and no
+  token is set, instead of a checkout error that doesn't say why.
+- **`Dockerfile`** gets the token as a BuildKit secret mount. A build arg would
+  be recorded in the image history; a secret exists only for that one `RUN`,
+  and the credential goes to git via environment, so no layer holds it.
+- **New `ci.yml` `image` job** builds the real Dockerfile from the PINNED
+  framework and runs `demo.py all` inside it. It also greps the saved image and
+  its history for the token. `test_pin_satisfies_the_code.py` reads the pinned
+  tag's source; this is the first check that builds and runs it, which is the
+  gap the v1.2.0 pin break went through.
+- **`cd-staging.yml`** now builds and pushes the image in Actions and deploys by
+  `--image`. `gcloud run jobs deploy --source .` hands the build to Cloud Build,
+  which cannot receive a BuildKit secret. **Unverified**: promotion is still
+  suspended and this path has not been run; confirm the push to
+  `cloud-run-source-deploy` and the job deploy on the first manual run.
+
+Order: these changes and the secret land while both repos are still public
+and CI is confirmed green; only then does visibility change, followed by a
+manual CI run against the now-private framework.

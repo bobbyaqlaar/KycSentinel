@@ -9,10 +9,10 @@
 # stack is a separate, bigger decision.
 #
 # What THIS workflow proves instead: the deploy pipeline itself — GCP auth
-# via WIF, building this repo's own Dockerfile (which now installs
-# agentsmith-runtime from the pushed AgentSmith repo, framework G6) on Cloud
-# Build, and running the actual KYC Sentinel pipeline (demo.py's F1-F8
-# drivers, same fake-gateway mode CI uses) as a Cloud Run Job. Once real
+# via WIF, building this repo's own Dockerfile (which installs the pinned
+# agentsmith-runtime from the private AgentSmith repo, framework G6) and
+# running the actual KYC Sentinel pipeline (demo.py's F1-F8 drivers, same
+# fake-gateway mode CI uses) as a Cloud Run Job. Once real
 # Temporal/Postgres/backends exist, swap this job for a `gcloud run deploy`
 # of worker.py as a long-running service (OPERATIONS.md §4).
 
@@ -60,14 +60,34 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-      # Builds this repo's own Dockerfile via Cloud Build (no Artifact
-      # Registry image managed by hand) and deploys it as a Cloud Run Job —
-      # a batch run, not a Service, since demo.py exits when done and there
-      # is nothing here to serve HTTP traffic.
+      # Built HERE, not by `gcloud run jobs deploy --source .`: AgentSmith is a
+      # private repository, the Dockerfile's pinned install needs a read token,
+      # and a Cloud Build started by --source has no way to receive a BuildKit
+      # secret. The token is a build secret (see Dockerfile), so it is never in
+      # the pushed image. Pushed to the Artifact Registry repo --source already
+      # used, which github-deployer holds artifactregistry.writer on.
+      #
+      # UNVERIFIED: promotion is suspended (banner above) and this path has not
+      # been run since the change from --source. Expect to confirm the image
+      # push and the job deploy on the first manual run.
+      - uses: docker/setup-buildx-action@v3
+      - name: "Build and push worker image"
+        id: image
+        env:
+          AGENTSMITH_READ_TOKEN: ${{ secrets.AGENTSMITH_READ_TOKEN }}
+        run: |
+          image="us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/cloud-run-source-deploy/kyc-sentinel-smoke:${GITHUB_SHA}"
+          gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+          docker buildx build --push -t "$image" \
+            --secret id=agentsmith_token,env=AGENTSMITH_READ_TOKEN .
+          echo "ref=$image" >> "$GITHUB_OUTPUT"
+
+      # A Cloud Run Job — a batch run, not a Service, since demo.py exits when
+      # done and there is nothing here to serve HTTP traffic.
       - name: "Deploy smoke-test Cloud Run Job"
         run: |
           gcloud run jobs deploy kyc-sentinel-smoke \
-            --source . \
+            --image "${{ steps.image.outputs.ref }}" \
             --project "${{ secrets.GCP_PROJECT_ID }}" \
             --region us-central1 \
             --command python3 \

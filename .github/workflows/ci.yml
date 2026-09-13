@@ -77,7 +77,20 @@ jobs:
       KYC_FAKE_LLM: "1"
       ENVIRONMENT: development
       AGENTSMITH_DIR: ${{ github.workspace }}/AgenticFramework
+      # AgentSmith is a PRIVATE repository. The default GITHUB_TOKEN can read
+      # only this repo, so the framework checkout and the pinned git+https
+      # install both need AGENTSMITH_READ_TOKEN: a fine-grained PAT with
+      # Contents: read on bobbyaqlaar/AgentSmith and nothing else. The
+      # `|| github.token` fallback kept this green while the framework was
+      # still public; it cannot work against a private one.
+      AGENTSMITH_READ_TOKEN: ${{ secrets.AGENTSMITH_READ_TOKEN }}
     steps:
+      - name: "Framework access"
+        run: |
+          if [ -z "$AGENTSMITH_READ_TOKEN" ] && ! git ls-remote -q https://github.com/bobbyaqlaar/AgentSmith HEAD >/dev/null 2>&1; then
+            echo "::error::bobbyaqlaar/AgentSmith is not readable anonymously and AGENTSMITH_READ_TOKEN is not set — add a fine-grained PAT with Contents: read on AgentSmith as that secret."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           path: KYC_Sentinel
@@ -86,6 +99,7 @@ jobs:
         with:
           repository: bobbyaqlaar/AgentSmith   # adjust if the framework repo name differs
           path: AgenticFramework
+          token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
       #
       # The golden suite costs 12 of the judge's 20 daily calls. On 2026-09-01 a
@@ -154,6 +168,14 @@ jobs:
       - name: "Install deps"
         working-directory: KYC_Sentinel
         run: |
+          # requirements.txt pins agentsmith-runtime by git+https. Credentials
+          # reach git through GIT_CONFIG_* for this step only — never written to
+          # ~/.gitconfig — and are scoped to the AgentSmith URL.
+          if [ -n "$AGENTSMITH_READ_TOKEN" ]; then
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="url.https://x-access-token:${AGENTSMITH_READ_TOKEN}@github.com/bobbyaqlaar/AgentSmith.insteadOf"
+            export GIT_CONFIG_VALUE_0="https://github.com/bobbyaqlaar/AgentSmith"
+          fi
           pip install -r requirements.txt
           # The framework is a real dependency (framework G6) — installed from
           # the checkout above rather than bootstrapped onto sys.path. Against
@@ -354,3 +376,42 @@ jobs:
           name: eval-results-${{ github.run_id }}
           path: KYC_Sentinel/.agent-rfc/fixtures/eval_results.json
           if-no-files-found: ignore
+
+  # The image a deploy actually runs, built from the PINNED framework rather than
+  # $AGENTSMITH_DIR. test/test_pin_satisfies_the_code.py checks the pin by
+  # reading the tag's source; this builds and runs it. It is also the only job
+  # that proves the read token reaches a Docker build without ending up in the
+  # image.
+  image:
+    name: "Worker image (pinned framework)"
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: "Build"
+        env:
+          AGENTSMITH_READ_TOKEN: ${{ secrets.AGENTSMITH_READ_TOKEN }}
+        run: |
+          docker buildx build --load -t kyc-sentinel:ci \
+            --secret id=agentsmith_token,env=AGENTSMITH_READ_TOKEN .
+      - name: "No credential in the image"
+        env:
+          AGENTSMITH_READ_TOKEN: ${{ secrets.AGENTSMITH_READ_TOKEN }}
+        run: |
+          if [ -z "$AGENTSMITH_READ_TOKEN" ]; then
+            echo "no token configured — nothing to leak"
+            exit 0
+          fi
+          docker save kyc-sentinel:ci -o image.tar
+          if grep -aqF "$AGENTSMITH_READ_TOKEN" image.tar; then
+            echo "::error::the AgentSmith read token is present in the image layers"
+            exit 1
+          fi
+          if docker history --no-trunc kyc-sentinel:ci | grep -qF "$AGENTSMITH_READ_TOKEN"; then
+            echo "::error::the AgentSmith read token is present in the image history"
+            exit 1
+          fi
+      - name: "F-scenario drivers inside the image"
+        run: docker run --rm -e KYC_FAKE_LLM=1 -e ENVIRONMENT=development kyc-sentinel:ci python3 demo.py all
