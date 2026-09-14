@@ -1730,3 +1730,24 @@ with **Contents: read on `bobbyaqlaar/AgentSmith` only**.
 Order: these changes and the secret land while both repos are still public
 and CI is confirmed green; only then does visibility change, followed by a
 manual CI run against the now-private framework.
+
+## 2026-09-14 — AgentSmith's process gates adopted
+
+AgentSmith now enforces its own design and review checklists mechanically, and
+this repo adopts the same gates (AgentSmith `docs/process-gates.md`; design:
+`.agent-rfc/designs/process-gates.md`):
+
+- **Before code:** an edit to a gated path — code, tests, corpus, fixtures, CI,
+  `models.yaml`, the Dockerfile — is denied in Claude Code until an active design
+  note in `.agent-rfc/designs/` covers it. What is gated:
+  `.agenticframework/process-gates.json`.
+- **Before a commit:** `Design:` and `Review:` trailers naming those records; the
+  review must be clean (its last pass found nothing) and changed in the same
+  commit. Arm once per clone: `git config core.hooksPath .githooks`.
+- **In CI:** a `process-gates` job checks every pushed commit, from the
+  framework checkout.
+
+This repo carries no copy of the gate or the lever docs (installed mode), so
+**locally the hooks need `AGENTSMITH_DIR` exported, or a `~/.agent-framework`
+installed from AgentSmith at or after this change.** Without either, the edit
+gate denies every edit and commits are blocked, with that fix named.

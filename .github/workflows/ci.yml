@@ -71,6 +71,33 @@ on:
 # a fixture change without paying for the other two.
 
 jobs:
+  # Design before code, review before merge — AgentSmith's process gates
+  # (AgentSmith docs/process-gates.md; this repo's config:
+  # .agenticframework/process-gates.json). This repo is installed-mode, so the
+  # gate runs from the framework checkout, like the security harness below.
+  # Push and PR only: a scheduled or dispatched run has no pushed range.
+  process-gates:
+    name: "Process gates (design + review)"
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: KYC_Sentinel
+          fetch-depth: 0
+      - name: "Checkout AgentSmith framework"
+        uses: actions/checkout@v4
+        with:
+          repository: bobbyaqlaar/AgentSmith
+          path: AgenticFramework
+          token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
+      - name: "Every gated commit has a design and a clean review"
+        working-directory: KYC_Sentinel
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 "$GITHUB_WORKSPACE/AgenticFramework/scripts/process_gate.py" ci --base "$BASE" --head "$HEAD_SHA"
+
   test:
     runs-on: ubuntu-latest
     env:

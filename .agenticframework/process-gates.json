@@ -1,0 +1,29 @@
+{
+  "_about": "What AgentSmith's process gates cover in this repository (AgentSmith docs/process-gates.md). This file is gated itself.",
+  "gated": [
+    "agents/**",
+    "workflows/**",
+    "test/**",
+    "scripts/**",
+    "corpus/**",
+    "fixtures/**",
+    ".github/**",
+    ".githooks/**",
+    ".agenticframework/**",
+    "*.py",
+    "models.yaml",
+    "requirements.txt",
+    "pytest.ini",
+    "Makefile",
+    "Dockerfile",
+    ".dockerignore",
+    ".env.example",
+    ".claude/settings.json"
+  ],
+  "not_gated": [
+    "**.md",
+    ".agent-rfc/**"
+  ],
+  "levers_doc": "@framework/docs/review-levers.md",
+  "design_checklist": "@framework/docs/design-review-checklist.md"
+}
