@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 scope:
   - .agenticframework/process-gates.json
   - .githooks/**
