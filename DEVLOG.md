@@ -1751,3 +1751,15 @@ This repo carries no copy of the gate or the lever docs (installed mode), so
 **locally the hooks need `AGENTSMITH_DIR` exported, or a `~/.agent-framework`
 installed from AgentSmith at or after this change.** Without either, the edit
 gate denies every edit and commits are blocked, with that fix named.
+
+## 2026-09-18 — the process gate runs in the environment it needs
+
+Since AgentSmith's governance slice G1 the gate needs Python 3.11+ with pydantic
+and opentelemetry, and exits 3 without them. The `process-gates` job ran it with
+the runner's bare `python3`, so every push from then on would have failed; only
+scheduled runs happened, and those skip the job. The job now sets up Python 3.11
+and installs the framework's `scripts/requirements-gate.txt` first.
+`.githooks/process-gate` is re-copied from AgentSmith: it now tries
+`$AGENTSMITH_PYTHON`, `$AGENTSMITH_DIR/.venv`, `~/.agent-framework/.venv` and this
+repo's `.venv` in turn, instead of whichever `python3` is on `PATH`. Design:
+`.agent-rfc/designs/gate-environment.md`.

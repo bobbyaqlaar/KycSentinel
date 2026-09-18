@@ -91,6 +91,14 @@ jobs:
           repository: bobbyaqlaar/AgentSmith
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
+      # The gate needs Python 3.11+ with pydantic and opentelemetry (it holds
+      # itself to pillars 3 and 7); without them it exits 3 and this job fails
+      # before checking anything. The list travels with the framework's
+      # scripts/, so the job installs exactly what the checked-out gate imports.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r "$GITHUB_WORKSPACE/AgenticFramework/scripts/requirements-gate.txt"
       - name: "Every gated commit has a design and a clean review"
         working-directory: KYC_Sentinel
         env:
