@@ -1763,3 +1763,17 @@ and installs the framework's `scripts/requirements-gate.txt` first.
 `$AGENTSMITH_PYTHON`, `$AGENTSMITH_DIR/.venv`, `~/.agent-framework/.venv` and this
 repo's `.venv` in turn, instead of whichever `python3` is on `PATH`. Design:
 `.agent-rfc/designs/gate-environment.md`.
+
+## 2026-09-18 — gcp-auth re-copied; seven pointers into the framework's old documents
+
+AgentSmith moved its documents (G5b): `SPECS.md` is `docs/DESIGN.md`, `OPERATIONS.md`
+is Part II of `docs/UserManual.md`, and sections are named rather than numbered. Its
+copy of the `gcp-auth` action changed two text lines to match, so this repo's
+vendored copy failed the drift check; it is re-copied (design:
+`.agent-rfc/designs/gcp-auth-revendor.md`).
+
+Still pointing at documents that no longer exist, in comments and prose only:
+`.agenticframework/tenant.yaml`, `.env.example`, `.github/workflows/cd-staging.yml`
+(twice), `.github/workflows/ci.yml`, `README.md` (Running live) and
+`workflows/kyc_workflow.py`. Each should name the section in `docs/DESIGN.md` or
+`docs/UserManual.md` it meant.
