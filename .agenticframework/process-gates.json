@@ -24,6 +24,6 @@
     "**.md",
     ".agent-rfc/**"
   ],
-  "levers_doc": "@framework/docs/review-levers.md",
-  "design_checklist": "@framework/docs/design-review-checklist.md"
+  "levers_doc": "provider",
+  "design_checklist": "provider"
 }

@@ -1,0 +1,16 @@
+{
+  "_about": "Who governs this repository. The hooks and CI ask this before anything else; `\"gate\": \"none\"` declares the repository ungoverned. See contract/gate/v3/protocol.md.",
+  "contract": 3,
+  "providers": {
+    "gate": {
+      "command": "agentsmith gate",
+      "version": "^2",
+      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.1.0"
+    },
+    "rules": {
+      "command": "agentsmith rules",
+      "version": "^2",
+      "contract": 1
+    }
+  }
+}
