@@ -9,7 +9,7 @@ tenant:
   owner: bobbyaqlaar@gmail.com
 
 framework:
-  version: "1.3.x"
+  version: "2.1.x"
 
 gateway:
   # Per-agent model routes live in models.yaml's `profiles:` block, not here.

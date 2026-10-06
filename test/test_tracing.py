@@ -66,3 +66,36 @@ def test_pipeline_emits_step_and_tool_spans(exporter):
     # sanctions_lookup among them for a sanctions applicant.
     tool_spans = {s.name for s in finished if s.name.startswith("agent.tool.")}
     assert "agent.tool.sanctions_lookup" in tool_spans
+
+
+def test_every_pipeline_span_belongs_to_a_run(exporter):
+    """AgentSmith's telemetry contract holds a span inside a run to tenant.id,
+    agent.role and run.id; a span with no run is outside every run, and that
+    check judged nothing here until the run was bound (contract/telemetry/v1)."""
+    exporter.clear()
+    asyncio.run(process_application(get_gateway(), submission("clean-001"), run_id="run-test-1"))
+    steps = [s for s in exporter.get_finished_spans() if s.name.startswith("agent.")]
+    assert steps and all(dict(s.attributes).get("run.id") == "run-test-1" for s in steps), \
+        [(s.name, dict(s.attributes).get("run.id")) for s in steps]
+
+    exporter.clear()
+    asyncio.run(process_application(get_gateway(), submission("clean-001")))
+    runs = {dict(s.attributes).get("run.id") for s in exporter.get_finished_spans() if s.name.startswith("agent.")}
+    assert len(runs) == 1 and None not in runs, "a run of its own when the caller names none"
+
+
+def test_an_activity_binds_its_role_the_tenant_and_the_workflows_run(exporter):
+    """The production path: Temporal runs the activities, not process_application,
+    and they bound no identity at all — no role, no run on any span."""
+    temporal_testing = pytest.importorskip("temporalio.testing")
+    from workflows.activities import intake_activity
+
+    exporter.clear()
+    env = temporal_testing.ActivityEnvironment()
+    asyncio.run(env.run(intake_activity, {"submission": submission("clean-001")}))
+
+    intake = [dict(s.attributes) for s in exporter.get_finished_spans() if s.name == "agent.intake"]
+    assert intake, [s.name for s in exporter.get_finished_spans()]
+    assert intake[0]["agent.role"] == "intake"
+    assert intake[0]["tenant.id"] == "kyc-sentinel"
+    assert intake[0]["run.id"] == env.info.workflow_run_id

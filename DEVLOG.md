@@ -1777,3 +1777,25 @@ Still pointing at documents that no longer exist, in comments and prose only:
 (twice), `.github/workflows/ci.yml`, `README.md` (Running live) and
 `workflows/kyc_workflow.py`. Each should name the section in `docs/DESIGN.md` or
 `docs/UserManual.md` it meant.
+
+## 2026-10-06 — onto AgentSmith 2.1.0's contracts; telemetry leaves the process
+
+AgentSmith v2.1.0 publishes its governance contracts. This repository moves onto the two that
+apply today (design: `.agent-rfc/designs/governance-v2-1-0.md`):
+
+- **The gate, by its provider.** `agentsmith sync` (its own commit) declared gate contract 3, a
+  `rules` port and `"provider"` documents; `.github/workflows/agentsmith-gates.yml` now asks that
+  provider in CI through its setup step at `@v2.1.0`, and `ci.yml`'s own job — which ran
+  `process_gate.py` from a framework checkout at whatever `main` was — is gone. The framework
+  checkout that remains (security harness, evals) is pinned to `v2.1.0` until AgentSmith's evals
+  and security contracts replace it.
+- **The pin is v2.1.0** (`requirements.txt`, `tenant.yaml` `2.1.x`); the 133 existing tests pass
+  against it unchanged.
+- **No span had ever left the process.** The runtime package brings no OpenTelemetry and this
+  repository never asked for it, so `configure_telemetry()` installed nothing and
+  `test/test_tracing.py` always skipped. OpenTelemetry is a direct dependency now.
+- **Every span names its run.** `process_application` binds a run (the caller's, or a new one);
+  the Temporal activities — the production path — bound nothing, and now bind their role, the
+  tenant and the workflow's run.
+- **CI checks the contract**: `agentsmith conformance --port telemetry --emitter
+  "python3 scripts/telemetry_smoke.py"` — 50 spans, all inside a run, 10/10.
