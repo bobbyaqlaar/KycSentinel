@@ -18,6 +18,7 @@ Order of controls (each one is a framework claim under test):
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -51,7 +52,14 @@ class Decision:
     findings: Optional[ResearchFindings] = None
 
 
-async def process_application(gateway, submission: str, analyst_extra: str = "") -> Decision:
+async def process_application(
+    gateway, submission: str, analyst_extra: str = "", run_id: Optional[str] = None
+) -> Decision:
+    """Screen one application. `run_id` names the run every span beneath belongs
+    to — the caller's when it has one (a workflow's run), a new one otherwise:
+    a span with no run cannot be grouped with the rest of its application, and
+    AgentSmith's telemetry contract holds every span inside a run to its
+    identity (contract/telemetry/v1)."""
     # apply_prompt_guard, not scan_prompt: scan_prompt always reports
     # blocked=True on a hit regardless of PROMPT_GUARD, so calling it directly
     # made this front door ignore the mode contract entirely — PROMPT_GUARD=off
@@ -96,7 +104,7 @@ async def process_application(gateway, submission: str, analyst_extra: str = "")
     # counts, tool calls (auto-annotated by ToolRegistry.invoke), the judge
     # verdict — is visible in Phoenix alongside the gateway's LLM spans, not
     # just the model calls. No-ops cleanly when tracing is off.
-    with agent_context(tenant_id=tenant):
+    with agent_context(tenant_id=tenant, run_id=run_id or uuid.uuid4().hex):
         with agent_context(role="intake"), agent_span("intake") as span:
             intake: IntakeResult = await run_intake(gateway, submission)
             span.set_attribute("agent.pii_redactions", sum(intake.scrub_counts.values()))

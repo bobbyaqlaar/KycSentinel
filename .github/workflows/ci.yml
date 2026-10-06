@@ -71,40 +71,11 @@ on:
 # a fixture change without paying for the other two.
 
 jobs:
-  # Design before code, review before merge — AgentSmith's process gates
-  # (AgentSmith docs/process-gates.md; this repo's config:
-  # .agenticframework/process-gates.json). This repo is installed-mode, so the
-  # gate runs from the framework checkout, like the security harness below.
-  # Push and PR only: a scheduled or dispatched run has no pushed range.
-  process-gates:
-    name: "Process gates (design + review)"
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: KYC_Sentinel
-          fetch-depth: 0
-      - name: "Checkout AgentSmith framework"
-        uses: actions/checkout@v4
-        with:
-          repository: bobbyaqlaar/AgentSmith
-          path: AgenticFramework
-          token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
-      # The gate needs Python 3.11+ with pydantic and opentelemetry (it holds
-      # itself to pillars 3 and 7); without them it exits 3 and this job fails
-      # before checking anything. The list travels with the framework's
-      # scripts/, so the job installs exactly what the checked-out gate imports.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install -r "$GITHUB_WORKSPACE/AgenticFramework/scripts/requirements-gate.txt"
-      - name: "Every gated commit has a design and a clean review"
-        working-directory: KYC_Sentinel
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 "$GITHUB_WORKSPACE/AgenticFramework/scripts/process_gate.py" ci --base "$BASE" --head "$HEAD_SHA"
+  # Design before code, review before merge is checked by
+  # .github/workflows/agentsmith-gates.yml, which asks the gate provider
+  # .agenticframework/providers.json declares, installed by its own setup step at
+  # the pinned release (AgentSmith contract/gate/v3/protocol.md) — not by a
+  # framework script run from a checkout here.
 
   test:
     runs-on: ubuntu-latest
@@ -133,6 +104,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bobbyaqlaar/AgentSmith   # adjust if the framework repo name differs
+          # Pinned: the security harness and the evals below still run framework
+          # scripts by path until AgentSmith's evals and security contracts (C6,
+          # C7) replace them — the same release on every build, the one
+          # requirements.txt and providers.json name.
+          ref: v2.1.0
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
@@ -235,6 +211,14 @@ jobs:
       - name: "F-scenario drivers"
         working-directory: KYC_Sentinel
         run: python3 demo.py all
+      - name: "Telemetry: AgentSmith's telemetry contract (contract/telemetry/v1)"
+        # The F-scenarios again, with the providers worker.py installs, exported
+        # to a receiver local to this step and judged against the published
+        # catalogue: the Resource, every span inside a run carrying tenant.id,
+        # agent.role and run.id, types and instruments. Nothing leaves the
+        # runner, and a run that exports nothing fails.
+        working-directory: KYC_Sentinel
+        run: agentsmith conformance --port telemetry --emitter "python3 scripts/telemetry_smoke.py"
       - name: "Security harness (strict) against this tenant"
         working-directory: KYC_Sentinel
         env:
