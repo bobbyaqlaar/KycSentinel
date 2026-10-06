@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# .githooks/process-gate <subcommand> [args] — find scripts/process_gate.py and run it.
+# .githooks/process-gate <subcommand> [args] — ask this repository's gate.
 #
 # The one launcher every caller uses — the Claude Code hooks in
 # .claude/settings.json and .githooks/commit-msg — in AgentSmith and in every
-# tenant, copied verbatim (docs/process-gates.md). Where the script is differs
-# by how a repo consumes AgentSmith, so it is looked up, in this order:
+# tenant, copied verbatim (docs/process-gates.md).
+#
+# For the three contract events (session-start, pre-edit, stop) it asks, in
+# order: $GOVERNANCE_PROVIDER, the `gate` command this repository declares in
+# .agenticframework/providers.json, then the paths below. A provider that exits
+# 3, 126 or 127 cannot run here, and the next step is tried
+# (contract/gate/v1/protocol.md).
+#
+# `ci` goes to the declared provider when the repository speaks gate contract 2,
+# and `commit-msg` and `sweep` — the commit and push events — at contract 3; none
+# of them then falls back: no decision refuses (contract/gate/v3/protocol.md).
+#
+# Everything else — and any event no provider answered — runs AgentSmith's own
+# script, looked up in this order:
 #
 #   1. <repo>/scripts/process_gate.py      AgentSmith itself; vendored tenants (OTS)
 #   2. $AGENTSMITH_DIR/scripts/            a framework checkout (installed-mode CI)
@@ -12,6 +24,10 @@
 #
 # and runs it with the first interpreter that can: $AGENTSMITH_PYTHON,
 # $AGENTSMITH_DIR/.venv, ~/.agent-framework/.venv, then the repo's own .venv.
+#
+# `rules check` asks the `rules` provider the repository declares
+# (contract/rules/v1/protocol.md) and never falls back: declared and silent
+# fails; not declared, or "none", passes and says so.
 #
 # When none exists the gate cannot run, and each caller fails the safe way:
 # pre-edit denies the edit, commit-msg blocks the commit, ci fails; the
@@ -23,6 +39,259 @@ subcommand="${1:-}"
 # only a fallback: it names the SESSION's project, which is not the repo being
 # committed to when a session in one repo commits in another.
 root="$(git rev-parse --show-toplevel 2>/dev/null || echo "${CLAUDE_PROJECT_DIR:-$PWD}")"
+
+# ── The repository's declared gate provider (contract/gate/v1/protocol.md) ────
+# A repository says who governs it in .agenticframework/providers.json, so its
+# hooks name a provider rather than this framework's paths
+# (.agent-rfc/designs/provider-resolution.md). Read with sed because this runs
+# before any interpreter is known to exist. Only the three contract events go to
+# a provider; commit-msg, sweep and ci are not in contract v1 and keep the
+# resolution below.
+declared_port() {
+  local file="$root/.agenticframework/providers.json"
+  [ -f "$file" ] || return 0
+  # A port's value ($1: gate, rules): either "none" or an object with a "command".
+  local block
+  block="$(tr -d '\n' < "$file" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\(.*\)/\1/p")"
+  case "$block" in
+    '"none"'*) echo "none" ;;
+    *) printf '%s' "$block" | sed -n 's/^[^}]*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' ;;
+  esac
+}
+
+declared_gate() { declared_port gate; }
+
+# The gate contract this repository speaks: the `gate` entry's own "contract",
+# else the declaration's top-level one, else 1. Innermost objects (the port
+# entries) are cut away before the top-level value is read, so a port's number
+# is never mistaken for the declaration's.
+declared_contract() {
+  local file="$root/.agenticframework/providers.json" flat n
+  [ -f "$file" ] || { echo 1; return; }
+  flat="$(tr -d '\n' < "$file")"
+  n="$(printf '%s' "$flat" | sed -n 's/.*"gate"[[:space:]]*:[[:space:]]*{\([^}]*\)}.*/\1/p' \
+       | sed -n 's/.*"contract"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  [ -n "$n" ] || n="$(printf '%s' "$flat" | sed 's/{[^{}]*}//g' \
+       | sed -n 's/.*"contract"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  echo "${n:-1}"
+}
+
+# `ci --base B --head H` at contract 2: one range event to the declared
+# provider, its decision printed for a person (report, annotations, the step
+# summary), and its verdict as the exit code. Every way of getting no decision
+# fails the check and says which it was.
+ci_by_contract() {
+  local base="" head="HEAD" provider answer code
+  shift  # the subcommand
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --base) base="${2:-}"; shift 2 ;;
+      --head) head="${2:-HEAD}"; shift 2 ;;
+      *) shift ;;
+    esac
+  done
+  # A ref is put into JSON by hand here, so only characters a ref can hold.
+  for ref in "$base" "$head"; do
+    case "$ref" in
+      *[!A-Za-z0-9._/~^@{}-]*)
+        say_error ci "not a git ref: $ref"
+        return 1 ;;
+    esac
+  done
+  ask_provider ci "$(printf '{"kind":"range","base":"%s","head":"%s"}' "$base" "$head")" ci
+}
+
+# `commit-msg [--amend] FILE` and `sweep [--report]` at contract 3: the commit
+# and push events (contract/gate/v3/protocol.md). `sweep --report` is what
+# pre-commit runs; at contract 3 it asks nothing, because `commit` runs the same
+# sweep with the message and decides. No policy lives here — the subject rule is
+# the provider's.
+local_by_contract() {
+  local amend=false file="" payload
+  case "$1" in
+    sweep)
+      shift
+      case " $* " in *" --report "*) return 0 ;; esac
+      ask_provider push '{"kind":"push"}' local ;;
+    commit-msg)
+      shift
+      for arg in "$@"; do
+        case "$arg" in --amend) amend=true ;; *) file="$arg" ;; esac
+      done
+      if [ ! -f "$file" ]; then
+        say_error local "commit-msg was given no message file"
+        return 1
+      fi
+      need_python local || return 1
+      # The message is data: encoded by an interpreter, never spliced into JSON by hand.
+      payload="$(GATE_AMEND="$amend" python3 -c '
+import json, os, sys
+print(json.dumps({"kind": "commit", "message": open(sys.argv[1], encoding="utf-8").read(),
+                  "amend": os.environ["GATE_AMEND"] == "true"}))
+' "$file")" || return 1
+      ask_provider commit "$payload" local ;;
+  esac
+}
+
+# Where a failure is said: CI gets an annotation; a hook speaks to the person
+# at the terminal.
+say_error() {
+  if [ "$1" = "ci" ]; then
+    echo "::error title=Process gate::$2"
+  else
+    echo "❌ process gate: $2" >&2
+  fi
+}
+
+need_python() {
+  command -v python3 >/dev/null 2>&1 && return 0
+  say_error "$1" "python3 is needed to talk to the gate provider, and is not on PATH"
+  return 1
+}
+
+# One event to the declared provider, and its decision as the exit code.
+# $1 the event, $2 its JSON, $3 `ci` or `local`, $4 the port (default gate). No
+# decision, in any form, refuses — and says which form it took; nothing falls
+# back to a framework path. The provider runs at the top of the repository.
+ask_provider() {
+  local event="$1" payload="$2" where="$3" port="${4:-gate}" provider answer code
+  if [ "$port" = "gate" ]; then
+    provider="${GOVERNANCE_PROVIDER:-$(declared_port gate)}"
+  else
+    provider="$(declared_port "$port")"
+  fi
+  if [ "$provider" = "none" ]; then
+    echo "Process gates: this repository declares itself ungoverned (providers.json) — nothing checked."
+    return 0
+  fi
+  if [ -z "$provider" ]; then
+    say_error "$where" "providers.json declares gate contract $(declared_contract) but names no gate command"
+    return 1
+  fi
+  need_python "$where" || return 1
+  answer="$(cd "$root" && printf '%s' "$payload" | $provider "$event")"
+  code=$?
+  printf '%s' "$answer" | GATE_EXIT="$code" GATE_EVENT="$event" GATE_WHERE="$where" GATE_PORT="$port" \
+    GATE_CONTRACT="$(declared_contract)" python3 -c '
+import json, os, sys
+raw, code, event = sys.stdin.read(), os.environ["GATE_EXIT"], os.environ["GATE_EVENT"]
+port = os.environ["GATE_PORT"]
+in_ci = os.environ["GATE_WHERE"] == "ci"
+refused = {"ci": "fails the check", "commit": "blocks the commit", "push": "blocks the push",
+           "check": "fails the check"}[event]
+title = "Process gate" if port == "gate" else "Rules"
+
+def fail(text):
+    if in_ci:
+        print("::error title=" + title + "::" + text)
+    else:
+        print("❌ " + title.lower() + ": " + text, file=sys.stderr)
+    sys.exit(1)
+
+try:
+    answer = json.loads(raw)
+    decision = answer["decision"]
+except (ValueError, KeyError, TypeError):
+    # Exit 2 is a usage error: an installed provider older than the contract this
+    # repository declares does not know the event — the case that happens when a
+    # tenant moves ahead of the install on a machine.
+    why = {"2": f"it does not know `{event}` (exit 2) — it is older than the {port} contract this repository "
+                "declares; update it (for AgentSmith: re-run install-ai-stack.sh)",
+           "3": "it cannot run here (exit 3)", "126": "it is not executable (exit 126)",
+           "127": "it is not installed (exit 127)"}.get(code, f"it printed no decision (exit {code})")
+    contract = os.environ["GATE_CONTRACT"]
+    under = f"Under gate contract {contract} that" if port == "gate" else "That"
+    fail(f"the declared {port} provider gave no decision for `{event}`: {why}. {under} {refused}; "
+         "nothing falls back to a framework path.")
+report = answer.get("report") or ""
+if report:
+    print(report)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if in_ci and summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(report + "\n")
+if in_ci:
+    for line in answer.get("annotations") or []:
+        print(line)
+if decision == "allow":
+    sys.exit(0)
+fail(answer.get("text") or "refused, with no reason given")
+'
+}
+
+provider=""
+case "$subcommand" in
+  session-start|pre-edit|stop)
+    provider="${GOVERNANCE_PROVIDER:-$(declared_gate)}"
+    if [ "$provider" = "none" ]; then
+      # Declared ungoverned: not the same as "no provider could run", so this
+      # never falls through to the framework's own gate.
+      exit 0
+    fi
+    if [ -n "$provider" ]; then
+      payload="$(cat)"
+      answer="$(printf '%s' "$payload" | $provider "$@")"
+      code=$?
+      # An answer is a decision on stdout. A provider that printed none did not
+      # answer — exit 3 ("cannot run here"), 126/127 (not executable, not
+      # there), or a version too old to know this event, which is how an
+      # installed provider behaves the day the contract grows. Each falls
+      # through to the framework's own gate, which is what makes naming a
+      # provider safe rather than a migration (contract/gate/v1/protocol.md).
+      if [ -n "$answer" ]; then
+        printf '%s\n' "$answer"
+        exit "$code"
+      fi
+      # The payload is already drained; replay it below.
+      replayed="$payload"
+    fi
+    ;;
+  ci)
+    # Gate contract 2 (contract/gate/v2/protocol.md): CI asks the declared
+    # provider, and NEVER falls back — a check that could not run is not a check
+    # that passed, and the fallback below is the framework path contract 2
+    # exists to remove (.agent-rfc/designs/gate-contract-ci.md). At contract 1,
+    # or with no declaration, nothing here applies and `ci` runs as it always has.
+    if [ "$(declared_contract)" -ge 2 ]; then
+      ci_by_contract "$@"
+      exit $?
+    fi
+    ;;
+  commit-msg|sweep)
+    # Gate contract 3: the commit and push events go to the declared provider,
+    # and never fall back (contract/gate/v3/protocol.md). Below 3, nothing here
+    # applies and the framework's own script runs, as it always has.
+    if [ "$(declared_contract)" -ge 3 ]; then
+      local_by_contract "$@"
+      exit $?
+    fi
+    ;;
+  declared-contract)
+    # For the hooks: commit-msg applies the subject rule itself only below 3.
+    declared_contract
+    exit 0
+    ;;
+  rules)
+    # The rules port (contract/rules/v1/protocol.md): only `check` is asked
+    # from here — a render is placed by the provider tooling, not by a hook.
+    if [ "${2:-}" != "check" ]; then
+      echo "usage: process-gate rules check" >&2
+      exit 2
+    fi
+    where=local
+    [ -n "${GITHUB_ACTIONS:-}" ] && where=ci
+    case "$(declared_port rules)" in
+      "")
+        echo "Rules: this repository declares no rules provider (providers.json) — nothing checked."
+        exit 0 ;;
+      none)
+        echo "Rules: this repository declares \"rules\": \"none\" (providers.json) — nothing checked."
+        exit 0 ;;
+    esac
+    ask_provider check '{}' "$where" rules
+    exit $?
+    ;;
+esac
 
 gate=""
 for dir in "$root/scripts" "${AGENTSMITH_DIR:+$AGENTSMITH_DIR/scripts}" "$HOME/.agent-framework/scripts"; do
@@ -41,7 +310,9 @@ if [ -z "$gate" ]; then
   why="scripts/process_gate.py not found in this repo, \$AGENTSMITH_DIR or ~/.agent-framework — set AGENTSMITH_DIR to an AgentSmith checkout, or re-run its install-ai-stack.sh"
 else
   case "$subcommand" in
-    session-start|pre-edit|stop) payload="$(cat)" ;;
+    # `replayed` is set when a declared provider already drained stdin and then
+    # said it could not run here.
+    session-start|pre-edit|stop) payload="${replayed-$(cat)}" ;;
     *) payload="" ;;
   esac
   tried=""
