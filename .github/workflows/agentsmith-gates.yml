@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.1.0"
+      - uses: "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.2.1"
       - name: "Every gated commit has a design and a clean review"
         # agentsmith:gate
         env:

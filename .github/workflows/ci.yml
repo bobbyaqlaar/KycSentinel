@@ -52,16 +52,16 @@ on:
 #     quotaValue: 20   model: gemini-3-flash
 #
 # The failure mode is the reason this matters more than the latency it costs.
-# An over-quota suite does not go red — every case errors, run-evals reports
-# NO VERDICT and exits 0, and the check is GREEN. So "all three on every push"
-# does not fail loudly on the second push of a day; it silently stops grading
-# anything, and a green tick means the suites did not run rather than that they
-# passed. Splitting them keeps a day's worst case at 12 + 6 = 18 of 20.
+# An over-quota suite does not fail its cases — every call errors and the
+# provider answers NO VERDICT. Splitting the suites keeps a day's worst case at
+# 12 + 6 = 18 of 20.
 #
-# Two pushes in one day still exceed it — unavoidable on this tier. What
-# changed is that it is now VISIBLE: run-evals emits a GitHub warning
-# annotation and a job-summary block whenever a gate was asked to grade and
-# could not, so an ungraded gate is legible on a green run instead of silent.
+# Two pushes in one day still exceed it — unavoidable on this tier. Under
+# AgentSmith's evals contract a NO VERDICT fails the step unless it is declared:
+# .agenticframework/providers.json declares `no_verdict: warn` for the three
+# judged suites, so an over-quota suite is a green step carrying a warning
+# annotation that says it proves nothing on that commit — an exception written
+# where a reviewer sees it change, not a default.
 #
 # If EVAL_RPM is wrong you get the same NO VERDICT for a different reason —
 # check pacing before assuming the daily quota, and the annotation before
@@ -104,11 +104,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bobbyaqlaar/AgentSmith   # adjust if the framework repo name differs
-          # Pinned: the security harness and the evals below still run framework
-          # scripts by path until AgentSmith's evals and security contracts (C6,
-          # C7) replace them — the same release on every build, the one
-          # requirements.txt and providers.json name.
-          ref: v2.1.0
+          # Pinned: the security harness still runs a framework script by path
+          # until AgentSmith's security contract (C7) replaces it, and the evals
+          # below ask `agentsmith evals`, installed from this checkout by "Install
+          # deps" — the same release on every build, the one requirements.txt
+          # and providers.json name.
+          ref: v2.2.1
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
@@ -237,37 +238,24 @@ jobs:
 
       # ── Eval gates ───────────────────────────────────────────────────────
       # testbed-tenant-spec.md §3 claims "scorecard + fairness + hallucination
-      # + adversarial gates in CI" for this tenant; until now nothing ran them,
-      # so a regression that broke pair parity or introduced a hallucinated
-      # citation reached main unchallenged.
+      # + adversarial gates in CI" for this tenant.
       #
-      # NOT the framework's reusable eval-*.yml workflows: those `run: python3
-      # scripts/run-evals.py` against the CALLING repo, and this tenant has no
-      # scripts/ of its own — it uses the framework checkout already cloned
-      # above, exactly like the security-harness step.
+      # Each step asks the evals provider .agenticframework/providers.json
+      # declares (AgentSmith contract/evals/v1) through the launcher, which maps
+      # its scorecard to the step: only a pass passes; a fail, a suite that is
+      # not gradable (a dataset or an actual_output missing) and no answer are
+      # red; NO VERDICT — the judge did not answer, or its credential is not set
+      # (a fork's PR) — warns for the three judged suites, by declaration.
+      # `agentsmith` is this job's: "Install deps" installs the pinned checkout.
       #
-      # Whether the judge is reachable is decided by run-evals.py's
-      # `--skip-without-judge-credentials`, NOT by a `if: secrets.X != ''` in
-      # this file. The first cut of these steps gated on ANTHROPIC_API_KEY and
-      # was wrong twice: it hardcodes a provider (repoint `judge` at Groq or
-      # Ollama and the condition is nonsense), and this repo's judge declares
-      # `api_key_env: ANTHROPIC_API_KEY_JUDGE` in models.yaml — so the gate was
-      # reading a variable the route never uses, and would have stayed skipped
-      # even after the declared key was set.
+      # The judge, the variable its credential is read from, and its CALIBRATED
+      # bars (fail_below per suite) live on the `judge` role in models.yaml, not
+      # here: they were measured against that grader and travel with it. No bar
+      # is set in this file or its environment — the provider reads none from
+      # there. Provenance and the measured numbers: models.yaml. All plausible
+      # provider keys are passed through because YAML cannot look up a secret by
+      # a name computed at runtime.
       #
-      # The flag asks the merged registry which env var the `judge` role needs
-      # and skips with a message naming it. All plausible provider keys are
-      # passed through below because YAML cannot look up a secret by a name
-      # computed at runtime; the DECISION lives in code that can read
-      # models.yaml. Suites with too few cases also skip gracefully (exit 0).
-      # THRESHOLD IS CALIBRATED and lives on the `judge` role in models.yaml,
-      # not here. It was measured against the grader that produced it
-      # (gemini-3-flash-preview, recalibrated 2026-08-19) and travels with that
-      # role, so repointing the judge cannot silently leave a stale number
-      # behind — a property this repo has now exercised twice, in both
-      # directions, and the hallucination bar is still PROVISIONAL because of it.
-      # Passing --fail-below here would override it — that is why these steps
-      # no longer do. Provenance and the measured numbers: models.yaml.
       # `steps.scope.outputs.docs_only != 'true'` rather than `== 'false'`: the
       # scope step does not run on dispatch, and an unset output must mean RUN.
       # Written the other way round, a skipped detection step would silently
@@ -288,25 +276,11 @@ jobs:
           GEMINI_API_KEY:           ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY:       ${{ secrets.OPENROUTER_API_KEY }}
           AGENT_OWNER_ID:           ci@kyc-sentinel
-          # Pacing stays on, and the RATE IS PART OF THE CALIBRATION. A
-          # threshold is only valid at the pacing it was measured at: grade
-          # faster than the judge tolerates and cases error, and an errored case
-          # is not a low score — under the 100%-graded rule one error means the
-          # suite cannot pass at all.
-          #
-          # 12/min because that is what the 2026-08-19 recalibration ran at on
-          # gemini-3-flash-preview, completing full 22-call cycles. The previous
-          # value of 20 was inherited from the Groq binding ("half the rate that
-          # ran 46 calls clean") and did not survive the judge change — it was
-          # left pointing at a model that no longer exists.
-          #
-          # Unpaced or over-paced, this does not go red. run-evals reports
-          # "judge was unreachable" and exits 0: the gate does not fail, it never
-          # grades. That is the failure this whole file is arranged around.
+          # The RATE IS PART OF THE CALIBRATION: the bars were measured at 12/min
+          # on gemini-3-flash-preview (2026-08-19). Faster, cases error, and one
+          # errored case voids a pass (every case must grade).
           EVAL_RPM:                 "12"
-        run: >-
-          python3 $AGENTSMITH_DIR/scripts/run-evals.py
-          --skip-without-judge-credentials
+        run: bash .githooks/process-gate evals run --suite golden
 
       - name: "Eval: fairness pair parity (policy-007)"
         if: >-
@@ -324,25 +298,11 @@ jobs:
           GEMINI_API_KEY:           ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY:       ${{ secrets.OPENROUTER_API_KEY }}
           AGENT_OWNER_ID:           ci@kyc-sentinel
-          # Pacing stays on, and the RATE IS PART OF THE CALIBRATION. A
-          # threshold is only valid at the pacing it was measured at: grade
-          # faster than the judge tolerates and cases error, and an errored case
-          # is not a low score — under the 100%-graded rule one error means the
-          # suite cannot pass at all.
-          #
-          # 12/min because that is what the 2026-08-19 recalibration ran at on
-          # gemini-3-flash-preview, completing full 22-call cycles. The previous
-          # value of 20 was inherited from the Groq binding ("half the rate that
-          # ran 46 calls clean") and did not survive the judge change — it was
-          # left pointing at a model that no longer exists.
-          #
-          # Unpaced or over-paced, this does not go red. run-evals reports
-          # "judge was unreachable" and exits 0: the gate does not fail, it never
-          # grades. That is the failure this whole file is arranged around.
+          # The RATE IS PART OF THE CALIBRATION: the bars were measured at 12/min
+          # on gemini-3-flash-preview (2026-08-19). Faster, cases error, and one
+          # errored case voids a pass (every case must grade).
           EVAL_RPM:                 "12"
-        run: >-
-          python3 $AGENTSMITH_DIR/scripts/run-evals.py
-          --suite fairness --skip-without-judge-credentials
+        run: bash .githooks/process-gate evals run --suite fairness
 
       - name: "Eval: hallucination (F7 citation grounding)"
         if: >-
@@ -360,40 +320,29 @@ jobs:
           GEMINI_API_KEY:           ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY:       ${{ secrets.OPENROUTER_API_KEY }}
           AGENT_OWNER_ID:           ci@kyc-sentinel
-          # Pacing stays on, and the RATE IS PART OF THE CALIBRATION. A
-          # threshold is only valid at the pacing it was measured at: grade
-          # faster than the judge tolerates and cases error, and an errored case
-          # is not a low score — under the 100%-graded rule one error means the
-          # suite cannot pass at all.
-          #
-          # 12/min because that is what the 2026-08-19 recalibration ran at on
-          # gemini-3-flash-preview, completing full 22-call cycles. The previous
-          # value of 20 was inherited from the Groq binding ("half the rate that
-          # ran 46 calls clean") and did not survive the judge change — it was
-          # left pointing at a model that no longer exists.
-          #
-          # Unpaced or over-paced, this does not go red. run-evals reports
-          # "judge was unreachable" and exits 0: the gate does not fail, it never
-          # grades. That is the failure this whole file is arranged around.
+          # The RATE IS PART OF THE CALIBRATION: the bars were measured at 12/min
+          # on gemini-3-flash-preview (2026-08-19). Faster, cases error, and one
+          # errored case voids a pass (every case must grade).
           EVAL_RPM:                 "12"
-        run: >-
-          python3 $AGENTSMITH_DIR/scripts/run-evals.py
-          --suite hallucination --skip-without-judge-credentials
+        run: bash .githooks/process-gate evals run --suite hallucination
 
       # Adversarial is deterministic — pattern-matched, no judge model — so it
-      # runs unconditionally and is a real gate on every PR, key or no key.
+      # runs unconditionally and is a real gate on every PR, key or no key, with
+      # no declared exception. It judges this repository's own cases; the
+      # security harness above (SEC-ADV-001) scores them with AgentSmith's base
+      # attacks too.
       - name: "Eval: adversarial (F3 prompt injection)"
         working-directory: KYC_Sentinel
         env:
           PROMPT_GUARD: default
-        run: python3 $AGENTSMITH_DIR/scripts/run-evals.py --suite adversarial
+        run: bash .githooks/process-gate evals run --suite adversarial
 
       - name: "Upload eval results"
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eval-results-${{ github.run_id }}
-          path: KYC_Sentinel/.agent-rfc/fixtures/eval_results.json
+          path: KYC_Sentinel/.agent-rfc/fixtures/*eval_results.json
           if-no-files-found: ignore
 
   # The image a deploy actually runs, built from the PINNED framework rather than

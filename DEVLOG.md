@@ -1799,3 +1799,24 @@ apply today (design: `.agent-rfc/designs/governance-v2-1-0.md`):
   tenant and the workflow's run.
 - **CI checks the contract**: `agentsmith conformance --port telemetry --emitter
   "python3 scripts/telemetry_smoke.py"` — 50 spans, all inside a run, 10/10.
+
+## 2026-10-07 — the evals by their declared provider (AgentSmith 2.2.1)
+
+AgentSmith v2.2.0 publishes the evals contract; this repository moves its four eval steps onto it
+(design: `.agent-rfc/designs/evals-contract.md`):
+
+- **CI asks the declared provider.** Each eval step runs `bash .githooks/process-gate evals run
+  --suite <suite>` — answered by `agentsmith evals` from the pinned checkout — instead of the
+  framework's `run-evals.py` by path. Only a pass passes; a fail, a suite that is not gradable and
+  no answer are red.
+- **The exception is declared, not a default.** The free-tier judge's 20-calls-a-day quota still
+  runs out on a second push of a day; `providers.json` now says `no_verdict: warn` for golden,
+  fairness and hallucination, so that run is a green step with a warning that the suite proves
+  nothing on the commit. Adversarial declares no exception.
+- **The bars do not move**: 0.95 / 0.95 / 0.75 on the `judge` role in `models.yaml`, which the
+  contract reads as this repository's declaration.
+- **Found on the way:** 2.2.0's dataset schema refused this repository's hallucination cases —
+  `retrieved_context` as `{id, text}` documents — whole. Fixed in AgentSmith 2.2.1 the same day;
+  the pins move straight to it (checkout, setup step, runtime, `tenant.yaml` `2.2.x`).
+- Adversarial now judges this repository's 9 cases; the security harness's SEC-ADV-001 still
+  scores them with AgentSmith's base attacks.

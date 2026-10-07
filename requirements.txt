@@ -9,13 +9,13 @@
 # commit were not the same image. For a regulated app that is the wrong
 # default. Bump this line deliberately when adopting a new framework version,
 # and keep `framework.version` in .agenticframework/tenant.yaml in step
-# (currently 2.1.x).
+# (currently 2.2.x).
 #
 # CI installs from the framework checkout instead (see .github/workflows/ci.yml),
 # pinned to the same tag; this line is what a standalone `docker build` /
 # Cloud Run `--source` deploy resolves, since those only have this repo's own
 # tree to work with.
-agentsmith-runtime[temporal,postgres,hitl] @ git+https://github.com/bobbyaqlaar/AgentSmith@v2.1.0
+agentsmith-runtime[temporal,postgres,hitl] @ git+https://github.com/bobbyaqlaar/AgentSmith@v2.2.1
 
 # Direct deps of this app's own code (the runtime brings its own).
 pydantic>=2.0,<3.0
