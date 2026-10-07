@@ -5,10 +5,15 @@
     "gate": {
       "command": "agentsmith gate",
       "version": "^2",
-      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.1.0"
+      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.2.0"
     },
     "rules": {
       "command": "agentsmith rules",
+      "version": "^2",
+      "contract": 1
+    },
+    "evals": {
+      "command": "agentsmith evals",
       "version": "^2",
       "contract": 1
     }
