@@ -109,7 +109,7 @@ jobs:
           # below ask `agentsmith evals`, installed from this checkout by "Install
           # deps" — the same release on every build, the one requirements.txt
           # and providers.json name.
-          ref: v2.2.1
+          ref: v2.2.3
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
