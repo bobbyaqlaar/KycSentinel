@@ -1820,3 +1820,13 @@ AgentSmith v2.2.0 publishes the evals contract; this repository moves its four e
   the pins move straight to it (checkout, setup step, runtime, `tenant.yaml` `2.2.x`).
 - Adversarial now judges this repository's 9 cases; the security harness's SEC-ADV-001 still
   scores them with AgentSmith's base attacks.
+
+## 2026-10-09 — AgentSmith 2.2.3: the declared gate contract governs again
+
+Since the evals move, the launcher had read this repository as gate contract 1: AgentSmith's launcher
+up to 2.2.2 read `providers.json` by text, and the `no_verdict` map let the evals port's own
+`"contract": 1` through. Commits, pushes and CI's `ci` event still ran the gate, but by AgentSmith's
+script path rather than the declared provider. AgentSmith 2.2.3 reads the declaration by its
+structure; a sync brought the launcher, and every pin moved to v2.2.3 (design:
+`.agent-rfc/designs/framework-2-2-3.md`). A local check on the way spent 12 of the judge's daily
+calls — see the review.
