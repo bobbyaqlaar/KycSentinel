@@ -28,3 +28,6 @@ __pycache__/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# The security provider's evidence pack (process-gate security check --evidence-dir)
+security-evidence/

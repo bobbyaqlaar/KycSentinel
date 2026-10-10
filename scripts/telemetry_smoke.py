@@ -27,11 +27,36 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+PROBES_ENV = "SECURITY_REDACTION_PROBES"
+PROBE_ATTRIBUTE = "security.redaction.probe"
+
+
+def plant_probes() -> bool:
+    """The security contract's redaction check (AgentSmith contract/security/v1):
+    when the provider hands probes in SECURITY_REDACTION_PROBES, export one span
+    carrying them in `input.value`, through the providers and redaction this
+    process installed — so what is checked is what the worker ships. Nothing
+    when nothing is asked."""
+    import json
+
+    from opentelemetry import trace
+
+    raw = os.environ.get(PROBES_ENV, "").strip()
+    if not raw:
+        return False
+    probes = [str(p) for p in json.loads(raw)]
+    with trace.get_tracer("kyc_sentinel.redaction_probe").start_as_current_span("redaction.probe") as span:
+        span.set_attribute(PROBE_ATTRIBUTE, True)
+        span.set_attribute("input.value", "\n".join(probes))
+    return True
+
+
 def main() -> int:
     os.environ.setdefault("KYC_FAKE_LLM", "1")
     from runtime.tracing import configure_telemetry
 
     providers = configure_telemetry(metrics_interval_ms=1_000)
+    plant_probes()
     import demo
 
     asyncio.run(demo.main("all"))
