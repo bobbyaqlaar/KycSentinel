@@ -5,7 +5,7 @@
     "gate": {
       "command": "agentsmith gate",
       "version": "^2",
-      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.2.3"
+      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v2.3.0"
     },
     "rules": {
       "command": "agentsmith rules",
@@ -21,6 +21,12 @@
         "fairness": "warn",
         "hallucination": "warn"
       }
+    },
+    "security": {
+      "command": "agentsmith security",
+      "version": "^2",
+      "contract": 1,
+      "emitter": "python3 scripts/telemetry_smoke.py"
     }
   }
 }

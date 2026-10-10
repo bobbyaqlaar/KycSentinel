@@ -9,7 +9,7 @@ tenant:
   owner: bobbyaqlaar@gmail.com
 
 framework:
-  version: "2.2.x"
+  version: "2.3.x"
 
 gateway:
   # Per-agent model routes live in models.yaml's `profiles:` block, not here.
@@ -33,8 +33,12 @@ gateway:
 moderation:
   # Declared so BOTH the runtime (auto-registers at first use) and the
   # SEC-MOD-001 harness (imports + smoke-tests it) bind to the same
-  # classifier — framework G10. Lets this tenant run MODERATION_HOOK=required.
+  # classifier — framework G10.
   hook: "agents.moderation:classify_output"
+  # Required: an output with no classifier is refused. Declared here because
+  # the security contract checks the declared posture, not a CI step's
+  # environment; MODERATION_HOOK still overrides it in a deployed process.
+  mode: "required"
 
 # Security posture — every line is read, and each env var overrides its line.
 # Quoted on purpose: YAML 1.1 parses a bare `off` as the boolean false.

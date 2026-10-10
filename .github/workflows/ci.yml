@@ -104,12 +104,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bobbyaqlaar/AgentSmith   # adjust if the framework repo name differs
-          # Pinned: the security harness still runs a framework script by path
-          # until AgentSmith's security contract (C7) replaces it, and the evals
-          # below ask `agentsmith evals`, installed from this checkout by "Install
-          # deps" — the same release on every build, the one requirements.txt
-          # and providers.json name.
-          ref: v2.2.3
+          # Pinned: the security check and the evals below ask `agentsmith
+          # security` and `agentsmith evals`, installed from this checkout by
+          # "Install deps" — the same release on every build, the one
+          # requirements.txt and providers.json name.
+          ref: v2.3.0
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
@@ -220,21 +219,23 @@ jobs:
         # runner, and a run that exports nothing fails.
         working-directory: KYC_Sentinel
         run: agentsmith conformance --port telemetry --emitter "python3 scripts/telemetry_smoke.py"
-      - name: "Security harness (strict) against this tenant"
+      - name: "Security: the declared provider (contract/security/v1)"
+        # Asks the security provider providers.json declares, through the
+        # launcher: a row per control for this repository's own pack, the
+        # posture tenant.yaml declares (not this step's environment), its own
+        # control's suite and moderation hook run in this job's interpreter, and
+        # scripts/telemetry_smoke.py exported under the staging and production
+        # profiles with planted probes — one that reaches the wire fails. Only a
+        # pass passes; controls testing AgentSmith's own code are its own CI's.
         working-directory: KYC_Sentinel
-        env:
-          PROMPT_GUARD: default        # enforcing; `warn` would fail --strict
-          # `required` is now satisfiable (framework G10): tenant.yaml declares
-          # moderation.hook, so the harness imports and smoke-tests this
-          # tenant's own classifier rather than only the framework API.
-          MODERATION_HOOK: required
-          TOOL_ALLOWLIST_STRICT: "1"
-        run: |
-          pip install jsonschema
-          python3 $AGENTSMITH_DIR/scripts/run-security-checks.py --mode ci --strict
-          # Hard-fail as of 2026-07-21: the tenant .agent-rfc/security/ pack
-          # (risk register, agency manifest, NIST profile, tool allowlist) is
-          # authored, so there is nothing left to excuse with '|| true'.
+        run: bash .githooks/process-gate security check --evidence-dir security-evidence
+      - name: "Upload security evidence"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-evidence-${{ github.run_id }}
+          path: KYC_Sentinel/security-evidence/
+          if-no-files-found: ignore
 
       # ── Eval gates ───────────────────────────────────────────────────────
       # testbed-tenant-spec.md §3 claims "scorecard + fairness + hallucination

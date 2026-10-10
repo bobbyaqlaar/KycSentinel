@@ -1830,3 +1830,21 @@ script path rather than the declared provider. AgentSmith 2.2.3 reads the declar
 structure; a sync brought the launcher, and every pin moved to v2.2.3 (design:
 `.agent-rfc/designs/framework-2-2-3.md`). A local check on the way spent 12 of the judge's daily
 calls — see the review.
+
+## 2026-10-10 — AgentSmith 2.3.0: security by the declared provider
+
+CI's strict harness step ran AgentSmith's `run-security-checks.py` by path, and its verdict depended
+on how AgentSmith was installed: four controls testing AgentSmith's own portal and hooks failed from
+the installed package and passed from CI's checkout, this repository unchanged. It now asks the
+security provider `providers.json` declares (`process-gate security check`, AgentSmith's
+`contract/security/v1`): a row per control, the posture `tenant.yaml` declares rather than the step's
+environment, and AgentSmith's own controls left to AgentSmith's CI (design:
+`.agent-rfc/designs/security-contract.md`).
+
+- **The telemetry is checked on the wire.** `scripts/telemetry_smoke.py` is the declared emitter;
+  asked, it exports one span carrying the provider's probes through the worker's own redaction, and
+  the provider fails the step if one arrives unredacted under the staging or production profile.
+- **`moderation.mode: "required"` is declared** in `tenant.yaml`, where CI only asserted it. A deployed
+  worker, which sets no `MODERATION_HOOK`, now runs `required` by default rather than `optional`.
+- Locally, against AgentSmith 2.3.0 in an environment built as CI's: 14 of 14 repository controls
+  pass, redaction passes both profiles; every pin moved to v2.3.0.
