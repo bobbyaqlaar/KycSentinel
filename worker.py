@@ -41,6 +41,28 @@ from runtime.config import load_env_file, resolve  # noqa: E402
 
 
 
+REPO_ROOT = Path(__file__).resolve().parent
+
+
+def _report_settings() -> None:
+    """What tenant.yaml declares the portal should know — the budget cap, the
+    replay webhook URL — sent once at start-up by the Ops contract
+    (contract/ops/v1), under this app's own OPS_PORTAL_TOKEN. AgentSmith's own
+    worker does this in runtime/worker.py; this worker is the repository's
+    own, so until now the portal never learned the $5 cap. Fail-open: a portal
+    that is down or refuses never stops the worker (the runtime says so once),
+    and with no token nothing is sent."""
+    from runtime import ops_contract
+
+    message, notes = ops_contract.settings_from_tenant_yaml(REPO_ROOT)
+    for note in notes:
+        print(f"[worker] NOTE: {note}", file=sys.stderr)
+    if not ops_contract.configured():
+        return
+    if ops_contract.send(message) == 200:
+        print("[worker] settings reported to the portal (Ops contract)", file=sys.stderr)
+
+
 async def main() -> None:
     address = os.environ.get("TEMPORAL_ADDRESS", "localhost:7233")
     # `workflow.task_queue: kyc-sentinel` has been declared in tenant.yaml since
@@ -74,6 +96,7 @@ async def main() -> None:
     from runtime.tracing import configure_telemetry
 
     configure_telemetry()
+    _report_settings()
 
     # NOT YET: `runtime.version.warn_if_declared_version_differs()`, which warns
     # when this file's `framework.version` declaration disagrees with the

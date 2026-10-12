@@ -9,7 +9,7 @@ tenant:
   owner: bobbyaqlaar@gmail.com
 
 framework:
-  version: "2.3.x"
+  version: "2.4.x"
 
 gateway:
   # Per-agent model routes live in models.yaml's `profiles:` block, not here.
@@ -59,8 +59,10 @@ workflow:
 hitl:
   # Filled in at deploy time (portal "Replay with edits" → this webhook →
   # runtime/replay_webhook_server.py → temporal_replay signal). F1 path.
+  # The worker sends the URL to the portal as a setting (contract/ops/v1).
+  # The replay key is never written here: the portal issues it
+  # (Administration › Apps) and the worker holds it as REPLAY_WEBHOOK_SECRET.
   # replay_webhook_url: https://worker.kyc-sentinel.example/replay
-  # replay_webhook_secret: <openssl rand -hex 32>
 
 delivery:
   platform: gcp-cloud-run       # delivery-model soft gate satisfied

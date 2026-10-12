@@ -1848,3 +1848,23 @@ environment, and AgentSmith's own controls left to AgentSmith's CI (design:
   worker, which sets no `MODERATION_HOOK`, now runs `required` by default rather than `optional`.
 - Locally, against AgentSmith 2.3.0 in an environment built as CI's: 14 of 14 repository controls
   pass, redaction passes both profiles; every pin moved to v2.3.0.
+
+## 2026-10-13 — AgentSmith 2.4.0: Ops records by the Ops contract
+
+AgentSmith 2.4.0 publishes the Ops contract (`contract/ops/v1`). A running tenant sends its run status,
+dead letters and settings to the portal under an Ops token the portal issued to this app. The portal
+signs a person's replay back with a key it issued (design: `.agent-rfc/designs/ops-contract.md`).
+
+- **The worker reports its settings at start-up.** AgentSmith's own worker does this, but this
+  repository's `worker.py` is its own, so the portal had never learned the $5 budget cap. Run status and
+  dead letters already went through the runtime, which reports them by the contract once the worker
+  holds `OPS_PORTAL_TOKEN`. Without the token nothing is sent, and a portal that is down never stops
+  the worker.
+- **`tenant.yaml` stops asking for a committed replay secret.** The portal issues the replay key, and
+  the worker holds it as `REPLAY_WEBHOOK_SECRET`. `.env.example` names that key and this app's
+  `OPS_PORTAL_TOKEN` in place of the shared `OPS_PORTAL_SYNC_TOKEN`.
+- Locally, against AgentSmith 2.4.0 in an environment built as CI's:
+  - `test/` 142 passed, including 4 new tests;
+  - the worker's report against a stub portal sent `budget_cap_usd: 5.0`;
+  - security 14 of 15 repository controls held, as on `main`;
+  - every pin moved to v2.4.0.
