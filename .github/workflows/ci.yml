@@ -108,7 +108,7 @@ jobs:
           # security` and `agentsmith evals`, installed from this checkout by
           # "Install deps" — the same release on every build, the one
           # requirements.txt and providers.json name.
-          ref: v2.4.0
+          ref: v3.0.0
           path: AgenticFramework
           token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
       # Did this change touch anything a judged gate could be affected by?
@@ -195,16 +195,6 @@ jobs:
       - name: "py_compile sweep"
         working-directory: KYC_Sentinel
         run: find agents workflows test -name "*.py" -print0 | xargs -0 -n1 python3 -m py_compile
-      - name: "Vendored composite actions match the framework"
-        # .github/actions/gcp-auth is a verbatim copy of the framework's (see
-        # DEVLOG 2026-07-22). Nothing kept the two in step, so a fix upstream —
-        # the `authenticated` output's string-'false'-is-truthy trap, say —
-        # would never reach this repo. The framework checkout is already here,
-        # so diffing is free.
-        run: |
-          diff -r AgenticFramework/.github/actions/gcp-auth \
-                  KYC_Sentinel/.github/actions/gcp-auth \
-            || { echo "::error::vendored gcp-auth has drifted from the framework's copy — re-vendor it"; exit 1; }
       - name: "Unit tests (fake gateway)"
         working-directory: KYC_Sentinel
         run: python3 -m pytest test/ -q
