@@ -2,7 +2,7 @@
 agents/gateway.py — gateway factory: real AgentSmith LLMGateway, or a
 deterministic fake when KYC_FAKE_LLM=1 (RFC-002 offline mode).
 
-The fake now subclasses the framework's shipped `runtime.testing.FakeGateway`
+The fake now subclasses the framework's shipped `agentsmith.testing.FakeGateway`
 (added as G4 *because* of this app — see TestbedFeedback-2026-07-21). Only
 the KYC-specific response scripting lives here; the CompletionResult shape,
 call recording, budget simulation, and — critically — the streaming-capability
@@ -30,7 +30,7 @@ from typing import Optional
 
 from . import _framework  # noqa: F401 — sys.path side effect
 
-from runtime.testing import FakeGateway as _FrameworkFake
+from agentsmith.testing import FakeGateway as _FrameworkFake
 
 
 def fake_mode() -> bool:
@@ -51,7 +51,7 @@ class FakeGateway(_FrameworkFake):
     # .agenticframework/tenant.yaml, and this file carried a second copy of it
     # — the "config read from two places will disagree" shape, with the
     # disagreement not yet arrived. LLMGateway now resolves it via
-    # runtime/tenancy.py: explicit argument, then AGENT_TENANT_ID, then the
+    # agentsmith/tenancy.py: explicit argument, then AGENT_TENANT_ID, then the
     # declaration. None here means "resolve it", not "unknown".
     def __init__(self, tenant_id: str | None = None) -> None:
         super().__init__(
@@ -193,6 +193,6 @@ def get_gateway(budget_cap_usd: Optional[float] = None):
     mode needs nothing from the provider stack."""
     if fake_mode():
         return FakeGateway()
-    from runtime.llm_gateway import LLMGateway
+    from agentsmith.llm_gateway import LLMGateway
     # tenant_id omitted deliberately — see the note on KycGateway.__init__.
     return LLMGateway(budget_cap_usd=budget_cap_usd)

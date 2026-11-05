@@ -47,13 +47,13 @@ def _framework_checkout() -> Path | None:
     import os
 
     for candidate in (os.environ.get("AGENTSMITH_DIR", ""), str(REPO.parent / "AgenticFramework")):
-        if candidate and (Path(candidate) / "runtime").is_dir():
+        if candidate and (Path(candidate) / "agentsmith").is_dir():
             return Path(candidate)
     return None
 
 
 def _runtime_imports() -> dict[str, set[str]]:
-    """`from runtime.X import a, b` across this repo → {X: {a, b}}."""
+    """`from agentsmith.X import a, b` across this repo → {X: {a, b}}."""
     found: dict[str, set[str]] = {}
     for py in REPO.rglob("*.py"):
         if "__pycache__" in py.parts or ".venv" in py.parts:
@@ -63,7 +63,7 @@ def _runtime_imports() -> dict[str, set[str]]:
         except SyntaxError:
             continue
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("runtime."):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("agentsmith."):
                 mod = node.module.split(".", 1)[1]
                 found.setdefault(mod, set()).update(a.name for a in node.names)
     return found
@@ -101,10 +101,7 @@ def _module_level_names(source: str) -> set[str]:
                 walk(node.orelse)
                 for handler in node.handlers:
                     walk(handler.body)
-    try:
-        walk(ast.parse(source).body)
-    except SyntaxError:
-        pass
+    walk(ast.parse(source).body)
     return names
 
 
@@ -126,10 +123,10 @@ def test_every_framework_module_this_repo_imports_exists_at_the_pinned_tag() -> 
 
     missing: list[str] = []
     for mod, names in sorted(_runtime_imports().items()):
-        # `runtime.workflows.base_workflow` is a PATH, not a filename — the
-        # first version of this built `runtime/workflows.base_workflow.py` and
+        # `agentsmith.workflows.base_workflow` is a PATH, not a filename — the
+        # first version of this built `agentsmith/workflows.base_workflow.py` and
         # reported the module missing at every tag, including ones that have it.
-        path = f"runtime/{mod.replace('.', '/')}.py"
+        path = f"agentsmith/{mod.replace('.', '/')}.py"
         blob = subprocess.run(
             ["git", "show", f"{tag}:{path}"], cwd=fw, capture_output=True, text=True
         )
@@ -139,7 +136,7 @@ def test_every_framework_module_this_repo_imports_exists_at_the_pinned_tag() -> 
         exported = _module_level_names(blob.stdout)
         for name in sorted(names):
             if name not in exported:
-                missing.append(f"runtime.{mod}.{name}")
+                missing.append(f"agentsmith.{mod}.{name}")
 
     assert not missing, (
         f"this repo pins agentsmith-runtime@{tag} but imports things that tag "

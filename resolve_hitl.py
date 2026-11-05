@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from agents import _framework  # noqa: E402,F401
 
-from runtime.temporal_client import connect as connect_temporal  # noqa: E402
+from agentsmith.temporal_client import connect as connect_temporal  # noqa: E402
 
 # The gate this decision answers — the same string workflows/kyc_workflow.py
 # passes to run_with_hitl_gate. Both sides must agree or the signal is queued

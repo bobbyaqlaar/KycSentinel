@@ -21,10 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # runtime wasn't a package (framework G6).
 from agents import _framework  # noqa: E402,F401
 
-from runtime.temporal_client import connect as connect_temporal  # noqa: E402
+from agentsmith.temporal_client import connect as connect_temporal  # noqa: E402
 from temporalio.worker import Worker  # noqa: E402
 
-from runtime.workflows.base_workflow import (  # noqa: E402
+from agentsmith.workflows.base_workflow import (  # noqa: E402
     dlq_enqueue_activity,
     self_correct_payload_activity,
 )
@@ -37,7 +37,7 @@ from workflows.activities import (  # noqa: E402
 from workflows.kyc_workflow import KycApplicationWorkflow  # noqa: E402
 
 
-from runtime.config import load_env_file, resolve  # noqa: E402
+from agentsmith.config import load_env_file, resolve  # noqa: E402
 
 
 
@@ -48,11 +48,11 @@ def _report_settings() -> None:
     """What tenant.yaml declares the portal should know — the budget cap, the
     replay webhook URL — sent once at start-up by the Ops contract
     (contract/ops/v1), under this app's own OPS_PORTAL_TOKEN. AgentSmith's own
-    worker does this in runtime/worker.py; this worker is the repository's
+    worker does this in agentsmith/worker.py; this worker is the repository's
     own, so until now the portal never learned the $5 cap. Fail-open: a portal
     that is down or refuses never stops the worker (the runtime says so once),
     and with no token nothing is sent."""
-    from runtime import ops_contract
+    from agentsmith import ops_contract
 
     message, notes = ops_contract.settings_from_tenant_yaml(REPO_ROOT)
     for note in notes:
@@ -86,19 +86,19 @@ async def main() -> None:
     #
     # `configure_telemetry` rather than `configure_tracing` because metrics were
     # in the same position and it took longer to notice: `configure_metrics()`
-    # had no caller anywhere, so every counter in runtime/metrics.py wrote into
+    # had no caller anywhere, so every counter in agentsmith/metrics.py wrote into
     # a proxy meter that was never resolved. Same failure, one signal over.
     #
     # The OTLP endpoint is no longer resolved here. A local `_otlp_exporter()`
     # used to read AGENT_PHOENIX_ENDPOINT and append `/v1/traces` — one of four
     # copies of that logic across two languages, only one of which handled an
-    # endpoint that already names the path. runtime/otlp.py is the one copy now.
-    from runtime.tracing import configure_telemetry
+    # endpoint that already names the path. agentsmith/otlp.py is the one copy now.
+    from agentsmith.tracing import configure_telemetry
 
     configure_telemetry()
     _report_settings()
 
-    # NOT YET: `runtime.version.warn_if_declared_version_differs()`, which warns
+    # NOT YET: `agentsmith.version.warn_if_declared_version_differs()`, which warns
     # when this file's `framework.version` declaration disagrees with the
     # installed package. It landed in the framework AFTER the v1.3.0 tag this
     # repo pins, so importing it here would ImportError on a real `docker build`

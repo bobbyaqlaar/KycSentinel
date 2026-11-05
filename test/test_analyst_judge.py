@@ -112,7 +112,7 @@ async def test_judge_warns_when_configured_same_as_analyst(gateway, monkeypatch,
     import logging
 
     import agents.judge as judge_mod
-    from runtime import llm_gateway
+    from agentsmith import llm_gateway
 
     monkeypatch.setattr(judge_mod, "_independence_checked", False)
     monkeypatch.setattr(

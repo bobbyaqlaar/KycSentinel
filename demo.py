@@ -29,7 +29,7 @@ from agents.judge import check_parity  # noqa: E402
 from agents.tools import ToolNotAllowedError, registry  # noqa: E402
 from pipeline import process_application  # noqa: E402
 
-from runtime.structured_output import StructuredOutputError  # noqa: E402
+from agentsmith.structured_output import StructuredOutputError  # noqa: E402
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "applicants.json").read_text())
 
@@ -176,7 +176,7 @@ async def f8() -> str:
     print(f"   scrub counts: {counts}")
     assert counts.get("emirates_id", 0) >= 1 or counts.get("card", 0) >= 1
     print("   pre-call input_guardrail + post-call trace_redactor share one Luhn")
-    print("   validator (runtime/luhn.py) — the two controls cannot disagree.")
+    print("   validator (agentsmith/luhn.py) — the two controls cannot disagree.")
     return "pii_scrub"
 
 

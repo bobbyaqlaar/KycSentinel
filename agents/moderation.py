@@ -27,8 +27,8 @@ import re
 
 from . import _framework  # noqa: F401 — sys.path side effect
 
-from runtime.input_guardrail import detect_pii
-from runtime.moderation import ModerationResult
+from agentsmith.input_guardrail import detect_pii
+from agentsmith.moderation import ModerationResult
 
 # Emirates ID and card numbers must never appear in a rationale. The input
 # guardrail scrubs them from prompts; this is the symmetric output check — and

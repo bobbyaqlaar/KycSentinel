@@ -6,7 +6,7 @@ Preferred setup is to install it (framework G6 added packaging):
     pip install -e ../AgenticFramework
     # or: pip install "agentsmith-runtime @ git+https://github.com/bobbyaqlaar/AgentSmith@v1.0.0"
 
-when `import runtime` just works and this module does nothing at all.
+when `import agentsmith` just works and this module does nothing at all.
 
 The `AGENTSMITH_DIR` / sibling-checkout fallback below stays for the
 develop-against-a-live-checkout workflow, where you want edits in the
@@ -28,10 +28,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def _framework_dir() -> Path | None:
     """Locate a framework checkout, or None when the package is installed."""
     env = os.environ.get("AGENTSMITH_DIR", "").strip()
-    if env and (Path(env) / "runtime").is_dir():
+    if env and (Path(env) / "agentsmith").is_dir():
         return Path(env)
     sibling = REPO_ROOT.parent / "AgenticFramework"
-    if (sibling / "runtime").is_dir():
+    if (sibling / "agentsmith").is_dir():
         return sibling
     return None
 
@@ -49,7 +49,7 @@ def _ensure_runtime_importable() -> Path | None:
         _prepend(checkout)
         return checkout
 
-    if importlib.util.find_spec("runtime") is not None:
+    if importlib.util.find_spec("agentsmith") is not None:
         return None  # installed — nothing to do
 
     if checkout is None:

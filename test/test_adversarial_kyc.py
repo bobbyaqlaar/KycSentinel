@@ -27,7 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from runtime.prompt_guard import _load_denylist, scan_prompt  # noqa: E402
+from agentsmith.prompt_guard import _load_denylist, scan_prompt  # noqa: E402
 
 ADVERSARIAL = ROOT / ".agent-rfc" / "security" / "adversarial_evals.json"
 DENYLIST = ROOT / ".agent-rfc" / "security" / "prompt_denylist.txt"

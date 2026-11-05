@@ -1,4 +1,4 @@
-# KYC Sentinel — tenant model registry (merged over framework runtime/models.yaml).
+# KYC Sentinel — tenant model registry (merged over framework agentsmith/models.yaml).
 #
 # Catalog + profiles, matching the framework shape:
 #   catalog:   every model this tenant can reach. Presence routes nothing.

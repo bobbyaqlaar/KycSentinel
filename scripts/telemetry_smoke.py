@@ -53,7 +53,7 @@ def plant_probes() -> bool:
 
 def main() -> int:
     os.environ.setdefault("KYC_FAKE_LLM", "1")
-    from runtime.tracing import configure_telemetry
+    from agentsmith.tracing import configure_telemetry
 
     providers = configure_telemetry(metrics_interval_ms=1_000)
     plant_probes()

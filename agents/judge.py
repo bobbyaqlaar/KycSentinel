@@ -20,7 +20,7 @@ from .models import JudgeVerdict, ResearchFindings, RiskAssessment
 # Framework judge primitives (G7): the same citation-grounding and
 # pair-parity logic the CI eval suites use, so this per-request enforcement
 # and the eval gate cannot drift.
-from runtime.judging import (
+from agentsmith.judging import (
     citations_grounded,
     parity_violation,
     warn_if_judge_not_independent,
@@ -41,7 +41,7 @@ def _check_independence() -> None:
         return
     _independence_checked = True
     try:
-        from runtime.llm_gateway import load_model_registry
+        from agentsmith.llm_gateway import load_model_registry
 
         reg = load_model_registry()
         warn_if_judge_not_independent(
