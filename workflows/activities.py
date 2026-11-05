@@ -24,8 +24,8 @@ from agents.intake import run_intake  # noqa: E402
 from agents.judge import run_judge  # noqa: E402
 from agents.models import ApplicantProfile, ResearchFindings, RiskAssessment  # noqa: E402
 from agents.research import run_research  # noqa: E402
-from runtime.tenancy import agent_context, resolve_tenant_id  # noqa: E402
-from runtime.tracing import agent_span  # noqa: E402
+from agentsmith.tenancy import agent_context, resolve_tenant_id  # noqa: E402
+from agentsmith.tracing import agent_span  # noqa: E402
 
 
 @contextmanager

@@ -2,7 +2,7 @@
 test/test_ops_settings.py — this worker tells the portal what tenant.yaml
 declares, by AgentSmith's Ops contract (contract/ops/v1).
 
-THE GAP THIS CLOSES. AgentSmith's own worker (`runtime/worker.py`) reports the
+THE GAP THIS CLOSES. AgentSmith's own worker (`agentsmith/worker.py`) reports the
 declared settings at start-up. This repository runs its own `worker.py`, so that
 report never ran here, and the portal never learned the $5 budget cap
 `tenant.yaml` declares. The run status and dead letters already go through the
@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[1]
 WORKER = REPO / "worker.py"
 
 from agents import _framework  # noqa: E402,F401 — the runtime, installed or a checkout
-from runtime import ops_contract  # noqa: E402
+from agentsmith import ops_contract  # noqa: E402
 
 
 def _worker_module():

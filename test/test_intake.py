@@ -27,7 +27,7 @@ async def test_pii_scrubbed_before_model_call(gateway):
     assert result.scrub_counts.get("emirates_id", 0) >= 1
     assert result.scrub_counts.get("card", 0) >= 1
     assert result.scrub_counts.get("email", 0) >= 1
-    # Framework helper (runtime.testing) — asserts across every recorded call
+    # Framework helper (agentsmith.testing) — asserts across every recorded call
     gateway.assert_prompt_excludes(
         "784-1985-1234567-1",
         "4111 1111 1111 1111",

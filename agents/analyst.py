@@ -15,7 +15,7 @@ from __future__ import annotations
 from . import _framework  # noqa: F401
 from .models import ApplicantProfile, ResearchFindings, RiskAssessment
 
-from runtime.structured_output import parse_llm_json
+from agentsmith.structured_output import parse_llm_json
 
 ANALYST_PROMPT = """You are the KYC risk analyst. Apply the retrieved policies to
 the evidence and reply with ONLY JSON: {{"rating": "LOW|MEDIUM|HIGH",
@@ -51,7 +51,7 @@ async def run_analyst(
     # back to complete() internally with ttft_ms=None rather than raising
     # (framework G1, CHANGELOG [Unreleased]). A local `except
     # NotImplementedError` shim used to sit here for that; it became
-    # unreachable in both real and fake mode — runtime.testing.FakeGateway
+    # unreachable in both real and fake mode — agentsmith.testing.FakeGateway
     # defaults stream_fallback=True — while its comment still asserted the
     # gateway "raises NotImplementedError for 'anthropic'", which is now the
     # opposite of the truth. Dead code with a confidently wrong comment is

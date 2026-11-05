@@ -80,7 +80,7 @@ async def test_pipeline_outcomes_match_fixture_expectations(gateway, applicants)
 # to leave lying around in a profile. Setting PROMPT_GUARD here would now be
 # silently ignored, which is the point.
 def _guard(mode: str):
-    from runtime.config import override
+    from agentsmith.config import override
 
     return override(**{"security.prompt_guard": mode})
 

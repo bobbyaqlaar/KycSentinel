@@ -3,13 +3,13 @@ tenant:
   id: kyc-sentinel
   name: "KYC Sentinel (testbed)"
   isolation: dedicated          # A MARKER, not a control: it tells an operator
-                                # which manifests to apply (runtime/k8s/
+                                # which manifests to apply (agentsmith/k8s/
                                 # dedicated-tenant/). No code reads it — the
                                 # topology is applied out of band.
   owner: bobbyaqlaar@gmail.com
 
 framework:
-  version: "3.0.x"
+  version: "4.0.x"
 
 gateway:
   # Per-agent model routes live in models.yaml's `profiles:` block, not here.
@@ -58,7 +58,7 @@ workflow:
 
 hitl:
   # Filled in at deploy time (portal "Replay with edits" → this webhook →
-  # runtime/replay_webhook_server.py → temporal_replay signal). F1 path.
+  # agentsmith/replay_webhook_server.py → temporal_replay signal). F1 path.
   # The worker sends the URL to the portal as a setting (contract/ops/v1).
   # The replay key is never written here: the portal issues it
   # (Administration › Apps) and the worker holds it as REPLAY_WEBHOOK_SECRET.

@@ -4,17 +4,17 @@
   "providers": {
     "gate": {
       "command": "agentsmith gate",
-      "version": "^3",
-      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v3.0.0"
+      "version": "^4",
+      "setup": "bobbyaqlaar/AgentSmith/.github/actions/setup-agentsmith@v4.0.0"
     },
     "rules": {
       "command": "agentsmith rules",
-      "version": "^3",
+      "version": "^4",
       "contract": 1
     },
     "evals": {
       "command": "agentsmith evals",
-      "version": "^3",
+      "version": "^4",
       "contract": 1,
       "no_verdict": {
         "golden": "warn",
@@ -24,7 +24,7 @@
     },
     "security": {
       "command": "agentsmith security",
-      "version": "^3",
+      "version": "^4",
       "contract": 1,
       "emitter": "python3 scripts/telemetry_smoke.py"
     }

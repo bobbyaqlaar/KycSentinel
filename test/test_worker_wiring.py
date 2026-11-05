@@ -3,12 +3,12 @@ test/test_worker_wiring.py — this tenant's worker installs what it must, in th
 order it must.
 
 THESE ASSERTIONS USED TO LIVE IN THE FRAMEWORK, sweeping `../KYC_Sentinel/
-worker.py` from `runtime/test/`. They skipped on every CI runner: AgentSmith's
+worker.py` from `agentsmith/test/`. They skipped on every CI runner: AgentSmith's
 CI does not check this repo out, so the leg that covered this worker had never
 run anywhere but one laptop. A tenant's wiring is the tenant's to assert.
 
 The framework keeps the equivalent sweep over its OWN entrypoints
-(`runtime/worker.py`, `examples/oil-price-agent/worker.py`), which is the half
+(`agentsmith/worker.py`, `examples/oil-price-agent/worker.py`), which is the half
 it can actually see.
 """
 

@@ -29,7 +29,7 @@ def exporter():
     # AgentIdentityProcessor the tenant.id assertion below would only pass
     # because somebody threaded the kwarg — which is exactly how the framework
     # came to believe "every span carries tenant.id" while most did not.
-    from runtime.tracing import AgentIdentityProcessor
+    from agentsmith.tracing import AgentIdentityProcessor
 
     exp = InMemorySpanExporter()
     provider = TracerProvider()

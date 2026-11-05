@@ -29,14 +29,14 @@ from agents.judge import run_judge
 from agents.models import JudgeVerdict, ResearchFindings, RiskAssessment
 from agents.research import run_research
 
-from runtime.prompt_guard import (
+from agentsmith.prompt_guard import (
     PromptGuardBlockedError,
     PromptGuardResult,
     apply_prompt_guard,
     is_enforcing,
 )
-from runtime.tenancy import agent_context, resolve_tenant_id
-from runtime.tracing import agent_span
+from agentsmith.tenancy import agent_context, resolve_tenant_id
+from agentsmith.tracing import agent_span
 
 
 @dataclass

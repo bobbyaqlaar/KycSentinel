@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class ApplicantProfile(BaseModel):
-    """Intake output — validated by runtime/structured_output.parse_llm_json.
+    """Intake output — validated by agentsmith/structured_output.parse_llm_json.
     A validation failure here is the F1/F2 trigger upstream, by design."""
 
     applicant_id: str

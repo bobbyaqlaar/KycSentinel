@@ -16,7 +16,7 @@ import json
 from . import _framework  # noqa: F401 — SIDE-EFFECT import: puts the framework on sys.path for the imports below
 from ._framework import REPO_ROOT
 
-from runtime.tool_registry import ToolRegistry, ToolNotAllowedError  # noqa: F401
+from agentsmith.tool_registry import ToolRegistry, ToolNotAllowedError  # noqa: F401
 
 _CORPUS = REPO_ROOT / "corpus"
 
