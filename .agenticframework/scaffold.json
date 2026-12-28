@@ -1,7 +1,7 @@
 {
   "_about": "What `agentsmith sync` wrote, by SHA-256. The review of the commit that arms the gates may be `n/a: generated scaffold` only while every gated file still matches \u2014 see AgentSmith docs/process-gates.md.",
   "generated_by": "agentsmith sync",
-  "framework_version": "4.0.0",
+  "framework_version": "4.1.3",
   "tenant": "KYC_Sentinel",
   "stack": "python-fastapi",
   "architecture": null,
@@ -9,8 +9,8 @@
   "files": {
     ".agenticframework/process-gates.json": "d81c23f8878c716cd63d2f385badb396c7fa08736105c167b5e5c97430021b92",
     ".claude/settings.json": "42b4e22010d86212d31d733fdf29a8256c9bb531a50ce459965a8a9021fb750f",
-    ".githooks/commit-msg": "a31613a61dd296283a4d594088a0f0778d850d9733dcc134931d4de51f535f3a",
+    ".githooks/commit-msg": "09aa50b344f390dba1b7eda9f7c3cee33750ed7bc7a45e829ae2bd3a80a034dd",
     ".githooks/pre-push": "0862ddd63c2039bcf6c7062251a05aa0e5610db63192540b3032ea51ed4bd2e2",
-    ".githooks/process-gate": "2a88aa6017283673bb9ecf54667a61d66587bd31cd29f2c836dc96bc76e7167f"
+    ".githooks/process-gate": "4d1ea0aff11797dd9a3f604a9dd878bbf14afe26f8266ad369a82c7099b05aa7"
   }
 }
