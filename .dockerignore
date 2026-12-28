@@ -22,6 +22,9 @@
 .git
 .gitignore
 .github
+# The AgentSmith provider checkout CD makes beside this tree (AgentSmith
+# 4.1.3): private framework source, never part of this image.
+.agentsmith-provider/
 
 # Python build/test artifacts
 __pycache__/

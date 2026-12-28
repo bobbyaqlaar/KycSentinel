@@ -54,8 +54,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: "AgentSmith v4.1.3, the provider (needs the AGENTSMITH_READ_TOKEN secret: Contents read on bobbyaqlaar/AgentSmithPvt)"
+        uses: actions/checkout@v4
+        with:
+          repository: bobbyaqlaar/AgentSmithPvt
+          ref: "v4.1.3"
+          token: ${{ secrets.AGENTSMITH_READ_TOKEN || github.token }}
+          path: .agentsmith-provider
+          persist-credentials: false
+      - name: "Keep the provider out of this repository's tree"
+        shell: bash
+        run: if d="$(git rev-parse --git-dir 2>/dev/null)"; then mkdir -p "$d/info" && echo "/.agentsmith-provider/" >> "$d/info/exclude"; fi
+
       - name: "Authenticate to GCP"
-        uses: "bobbyaqlaar/AgentSmith/.github/actions/gcp-auth@v4.0.0"
+        uses: ./.agentsmith-provider/.github/actions/gcp-auth
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
