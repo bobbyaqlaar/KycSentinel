@@ -372,9 +372,9 @@ case "$subcommand" in
       suite=""
     fi
     case "$suite" in
-      golden|fairness|hallucination|adversarial|rag_poison) ;;
+      golden|fairness|hallucination|adversarial|rag_poison|trajectory) ;;
       *)
-        echo "usage: process-gate evals run --suite golden|fairness|hallucination|adversarial|rag_poison [--fail-below 0..1]" >&2
+        echo "usage: process-gate evals run --suite golden|fairness|hallucination|adversarial|rag_poison|trajectory [--fail-below 0..1]" >&2
         exit 2 ;;
     esac
     # `--fail-below X`: the request's own floor (contract/evals/v1, `fail_below`),
@@ -439,6 +439,9 @@ except (ValueError, KeyError, TypeError):
          "to a framework path.")
 if card.get("suite") != suite:
     fail("the provider answered about " + str(card.get("suite")) + ", not " + suite)
+mismatch = card.get("judge_calibration_mismatch")
+if isinstance(mismatch, str) and mismatch.strip():
+    say("warning", "judge calibration mismatch — " + mismatch)
 if verdict == "pass":
     print(title + ": pass — " + (reason or "every bar cleared"))
     sys.exit(0)
@@ -458,6 +461,62 @@ if declared == "warn":
     sys.exit(0)
 fail(verdict + " — " + reason + ". A suite that was not judged is not a pass; to let it warn instead, "
      "declare \"" + verdict + "\": {\"" + suite + "\": \"warn\"} under providers.evals.")
+'
+    exit $?
+    ;;
+  compliance)
+    # The compliance port (contract/compliance/v1/protocol.md). A repository with
+    # no profile passes and says so. One with a profile is held to it: no
+    # provider, no answer or a failing verdict all fail.
+    stage="ci"
+    case "${2:-}:${3:-}:${4:-}" in
+      check::) ;;
+      check:--stage:ci|check:--stage:production) stage="$4" ;;
+      export:--evidence-dir:?*|mcp-verify::) ;;
+      *) echo "usage: process-gate compliance check [--stage ci|production] | export --evidence-dir DIR | mcp-verify" >&2; exit 2 ;;
+    esac
+    if [ ! -f "$root/.agenticframework/compliance.json" ]; then
+      # An enforced profile is left on the record (agentsmith approve), never by
+      # deleting its declaration (the 4.1.0 release review, R24).
+      if python3 -c '
+import json, sys
+config = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if (config.get("compliance") or {}).get("mode") == "enforce" else 1)
+' "$root/.agenticframework/process-gates.json" 2>/dev/null; then
+        echo "Compliance: fail — process-gates.json enforces a profile and .agenticframework/compliance.json is missing. Restore it, or leave the profile on the record (agentsmith approve)." >&2
+        exit 1
+      fi
+      echo "Compliance: this repository has no profile — nothing checked."
+      exit 0
+    fi
+    where=local
+    [ -n "${GITHUB_ACTIONS:-}" ] && where=ci
+    provider="$(declared_port compliance)"
+    if [ -z "$provider" ] || [ "$provider" = "none" ]; then
+      echo "Compliance: this repository declares a profile and no compliance provider (providers.json)." >&2
+      exit 1
+    fi
+    need_python "$where" || exit 1
+    if [ "${2:-}" = "mcp-verify" ]; then
+      (cd "$root" && $provider mcp-verify </dev/null)
+      exit $?
+    fi
+    if [ "${2:-}" = "export" ]; then
+      (cd "$root" && $provider export --evidence-dir "$4" </dev/null)
+      exit $?
+    fi
+    answer="$(cd "$root" && $provider check --stage "$stage" </dev/null)"
+    printf '%s' "$answer" | python3 -c '
+import json, sys
+try:
+    result = json.loads(sys.stdin.read())
+except ValueError:
+    print("Compliance: the provider gave no answer — refusing."); sys.exit(1)
+for row in result.get("rows", []):
+    if row["result"] in ("fail", "pending"):
+        print(" ".join(": ".join((row["result"], row["id"], row["message"])).split()))
+print("Compliance:", result.get("verdict"), result.get("reason") or result.get("counts"))
+sys.exit(0 if result.get("verdict") == "pass" else 1)
 '
     exit $?
     ;;
@@ -565,7 +624,7 @@ esac
 
 gate=""
 # The repository's own scripts/ only when it IS AgentSmith — two of its markers,
-# as agentsmith/cli.py looks_like_framework asks. A tenant's copy of the gate is
+# as agentsmith/cli_tenant.py looks_like_framework asks. A tenant's copy of the gate is
 # never run: 3.0.0 retired vendoring (.agent-rfc/designs/vendoring-retired.md).
 own=""
 if [ -f "$root/install-ai-stack.sh" ] && [ -d "$root/workflow-templates" ]; then
