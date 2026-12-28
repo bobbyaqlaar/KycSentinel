@@ -4,7 +4,7 @@ agents/_framework.py — make the AgentSmith runtime importable.
 Preferred setup is to install it (framework G6 added packaging):
 
     pip install -e ../AgenticFramework
-    # or: pip install "agentsmith-runtime @ git+https://github.com/bobbyaqlaar/AgentSmith@v1.0.0"
+    # or: pip install "agentsmith-runtime @ git+https://github.com/bobbyaqlaar/AgentSmithPvt@v4.1.3"
 
 when `import agentsmith` just works and this module does nothing at all.
 

@@ -80,6 +80,9 @@ def _module_level_names(source: str) -> set[str]:
     read-the-AST-not-the-text lesson the framework's own orphan sweep is built
     around.
 
+    Names a module-level `import` binds count too: a re-export is as importable
+    as a definition (4.1.x's `llm_gateway.load_model_registry`).
+
     Class METHODS are deliberately not collected: they are not importable
     module attributes, and counting them would turn a real miss into a pass.
     """
@@ -93,6 +96,13 @@ def _module_level_names(source: str) -> set[str]:
                 names.update(t.id for t in node.targets if isinstance(t, ast.Name))
             elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                 names.add(node.target.id)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                # A re-export is an importable attribute: 4.1.x moved
+                # `load_model_registry` to gateway_registry and llm_gateway
+                # imports it back, so `from agentsmith.llm_gateway import
+                # load_model_registry` still works at that tag. `import a.b`
+                # binds `a`; `*` binds nothing this can name.
+                names.update((a.asname or a.name.split(".")[0]) for a in node.names if a.name != "*")
             elif isinstance(node, ast.If):
                 walk(node.body)
                 walk(node.orelse)

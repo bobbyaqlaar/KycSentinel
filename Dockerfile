@@ -38,13 +38,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 #       --secret id=agentsmith_token,env=AGENTSMITH_READ_TOKEN -t kyc-sentinel .
 #
 # Without the secret the install is attempted anonymously, which works only
-# while AgentSmith is public.
+# while bobbyaqlaar/AgentSmithPvt is public.
 COPY requirements.txt .
 RUN --mount=type=secret,id=agentsmith_token,required=false \
     if [ -s /run/secrets/agentsmith_token ]; then \
       export GIT_CONFIG_COUNT=1 \
-             GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/agentsmith_token)@github.com/bobbyaqlaar/AgentSmith.insteadOf" \
-             GIT_CONFIG_VALUE_0="https://github.com/bobbyaqlaar/AgentSmith"; \
+             GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/agentsmith_token)@github.com/bobbyaqlaar/AgentSmithPvt.insteadOf" \
+             GIT_CONFIG_VALUE_0="https://github.com/bobbyaqlaar/AgentSmithPvt"; \
     fi; \
     pip install --no-cache-dir -r requirements.txt
 
