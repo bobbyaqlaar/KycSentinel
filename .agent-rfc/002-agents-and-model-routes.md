@@ -11,7 +11,13 @@ Four model routes, chosen so multi-LLM is structural, not cosmetic:
 | Analyst | `anthropic/claude-sonnet-4.5` @ OpenRouter (frontier) | The one expensive judgment call; streamed (`complete_stream`, TTFT budget); degrade ladder → research → intake (F5). |
 | Judge | `gemini-3-flash-preview` @ Google AI (**cross-vendor**, distinct from Analyst) | Judge/actor separation: the model grading a rationale must not be the one that wrote it, or the separation is nominal (E3). **No `degrade_to` — the only role without one.** See "Why the judge does not degrade" below. |
 
-The judge binding has now moved three times (Gemini → Groq/Llama → Gemini), and
+That is the **deployed app's** judge. Since 2026-12-30 the eval suites have
+judges of their own, local and one a suite: `phi4-mini:3.8b` for golden and
+fairness, `granite4.1-guardian:8b-q4_K_S` for hallucination (`judge_golden`,
+`judge_fairness`, `judge_hallucination` in `models.yaml`; design:
+`designs/local-judges.md`). They need no key and have no quota.
+
+Before that one binding served both, and it moved three times (Gemini → Groq/Llama → Gemini);
 each move invalidated the calibrated thresholds, because **a score is a property
 of the (judge, suite) pair rather than of the application.** Measured on
 2026-08-18 against byte-identical deterministic output, four passes each, only
@@ -151,8 +157,8 @@ ids **declared** in the merged registry to `warn_if_judge_not_independent`, so
 it validates configuration and is structurally blind to a runtime substitution.
 It is a check on this file, not on what ran.
 
-So an unreachable judge now skips the gate with the provider's message
-(framework `run-evals.py`), and the framework records per-case `judged_by`
+So a suite whose judge gives no verdict fails its step (since 2026-12-30; while
+the judge had a quota it was a warning), and the framework records per-case `judged_by`
 provenance with a hard failure if one scorecard mixes graders. No verdict is a
 better outcome than a verdict you cannot trust.
 
