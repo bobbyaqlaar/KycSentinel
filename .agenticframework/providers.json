@@ -15,12 +15,7 @@
     "evals": {
       "command": "agentsmith evals",
       "version": "^4",
-      "contract": 1,
-      "no_verdict": {
-        "golden": "warn",
-        "fairness": "warn",
-        "hallucination": "warn"
-      }
+      "contract": 1
     },
     "security": {
       "command": "agentsmith security",
