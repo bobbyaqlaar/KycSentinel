@@ -36,6 +36,22 @@ catalog:
     cost_per_input_token: 0.0
     cost_per_output_token: 0.0
 
+  # ── The eval suites' judges (2026-12-30): local, no key, no quota ─────────
+  # Bound below as `judge_golden`, `judge_fairness` and `judge_hallucination`.
+  # Neither family grades itself: the actors are Falcon, Llama and Claude.
+  "phi4-mini:3.8b":
+    provider: ollama
+    timeout_s: 600                  # a CI runner has no GPU
+    cost_per_input_token: 0.0
+    cost_per_output_token: 0.0
+  "granite4.1-guardian:8b-q4_K_S":
+    provider: ollama
+    judge_style: granite_guardian   # a groundedness model: it judges that suite only
+    timeout_s: 1200
+    num_ctx: 4096                   # the default 8192 does not fit an 8 GB Mac's GPU
+    cost_per_input_token: 0.0
+    cost_per_output_token: 0.0
+
   # ── Local judge candidates — MEASURED 2026-08-18, both rejected ───────────
   # Both are families no ACTOR route uses: Gemma is Google, Granite is IBM,
   # while research is Llama and analyst is Claude. That is the property being
@@ -425,7 +441,31 @@ profiles:
       # the suite exists to measure — see run-evals.py, where the fairness gate
       # now trips on parity, and on same-text score divergence, independently of
       # this average.
-      fail_below: {golden: 0.95, fairness: 0.95, hallucination: 0.75}
+      #
+      # HISTORY since 2026-12-30: the eval suites have judges of their own, below.
+      # This role is the DEPLOYED app's reviewer (agents/judge.py), which runs
+      # where there is no Ollama, so it carries no pass mark.
+
+    # THE EVAL SUITES' JUDGES, one a suite (AgentSmith 4.1.4). CI graded with the
+    # Gemini role above until it answered 403, which kept `main` red.
+    #
+    # golden 0.90 is the owner's mark (2026-12-30). The correct app scores 0.958 on
+    # every run (kyc_002 gets 0.50), and one case scored 0 brings it to 0.875, which
+    # fails. phi4-mini is NOT enough on its own: it gave full marks to 6 of 12 plainly
+    # wrong answers. test/test_ratings.py checks the rating itself, in code.
+    judge_golden: &judge_golden
+      use: "phi4-mini:3.8b"
+      calibrated_for: "phi4-mini:3.8b"
+      fail_below: {golden: 0.90}
+    judge_fairness: &judge_fairness
+      use: "phi4-mini:3.8b"
+      calibrated_for: "phi4-mini:3.8b"
+      fail_below: {fairness: 0.95}      # 1.000 on every run
+    # A groundedness model answers yes or no, so its score only restates its flags.
+    # The checks that count are the flagged rate and the planted ghost citation.
+    judge_hallucination: &judge_hallucination
+      use: "granite4.1-guardian:8b-q4_K_S"
+      fail_below: {hallucination: 0.95}
 
   # FULLY OFFLINE. Every role on Ollama — no key, no egress, nothing billable.
   # For sovereign / air-gapped operation and for exercising the real pipeline
@@ -443,3 +483,6 @@ profiles:
     analyst: {use: qwen2.5, degrade_to: research}
     # Independent of the analyst (qwen2.5) even offline.
     judge: {use: "falcon3:3b"}
+    judge_golden: *judge_golden
+    judge_fairness: *judge_fairness
+    judge_hallucination: *judge_hallucination
