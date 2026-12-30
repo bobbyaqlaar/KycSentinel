@@ -17,8 +17,20 @@ Design: `.agent-rfc/designs/local-judges.md`.
 - **The digest check can fail:** with a stub server the script accepts the right digest, cold and warm (a warm run pulls
   nothing), refuses a wrong one, and refuses a port something else already holds.
 - **The app is untouched:** `agents/judge.py` still resolves the `judge` role to Gemini in the `hybrid` profile.
-- **Not known yet:** how long the judges take on GitHub's runner, which has no GPU. Granite Guardian took 172 s a call on
-  an 8 GB Mac. It is measured on this branch by `workflow_dispatch`, and the result is added to this record before a merge.
+- **Not known at this pass:** how long the judges take on GitHub's runner, which has no GPU. Pass 3 measured it.
+
+## Pass 3 — findings: 0
+
+All three suites were run on GitHub's runner by `workflow_dispatch`, at `ca775c4` (run 52755388188), from empty caches:
+
+| Suite | Judge | Result | Judging | Install and pull |
+|---|---|---|---|---|
+| golden | `phi4-mini:3.8b` | 0.958 against 0.90, 12 of 12 graded | 2 min 21 s | 25 s |
+| fairness | `phi4-mini:3.8b` | 1.000 against 0.95, 4 of 4 graded | 1 min 5 s | shared with golden |
+| hallucination | `granite4.1-guardian:8b-q4_K_S` | no clean case flagged, the planted ghost citation caught, 7 of 7 graded | 2 min 29 s | 36 s |
+
+The scores equal the ones measured on a Mac. Granite Guardian needs about 21 s a call here, so the faster HalluGuard is not
+needed. The two caches are separate (2.3 and 4.5 GiB). `README.md` and RFC-002 now describe these judges.
 
 ## Sign-off
 

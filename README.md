@@ -81,56 +81,51 @@ drivers, the framework security harness `--strict` (with
 `MODERATION_HOOK=required`), and the **adversarial** eval suite — all without
 credentials.
 
-The **golden / fairness / hallucination** gates need a judge model. The variable
-comes from the `judge` role in `models.yaml` — currently `GEMINI_API_KEY`
-(`gemini-3-flash-preview`, a different vendor from the Claude analyst whose
-rationale it grades, so judge/actor separation is real rather than nominal). Without it each gate skips with a
-message naming the variable it wants rather than failing, so a fork with no
-secrets stays green.
+The **golden / fairness / hallucination** gates need a judge model, and it runs
+on the CI runner: `scripts/ci_local_judge.sh` installs a pinned Ollama and pulls
+the model, so there is no key to set and no quota. Each suite names its own judge
+in `models.yaml`:
 
-The judge moved here on 2026-08-19, after Groq decommissioned the entire Llama
-family and `llama-3.3-70b-versatile` began returning HTTP 404 on every call.
-Worth knowing how that presented, because it is the failure mode this repo's
-own gates are designed around: **nothing went red.** Each suite reported
-`NO VERDICT (judge unreachable)` and exited 0 — correct, since a judge that
-cannot be reached is an infrastructure failure rather than a quality result —
-so CI stayed green while grading nothing for several days. If you take one
-operational habit from this repo, take this one: on a judged gate, read the
-run's output rather than trusting the tick.
+| suite | role | judge |
+|---|---|---|
+| golden | `judge_golden` | `phi4-mini:3.8b` |
+| fairness | `judge_fairness` | `phi4-mini:3.8b` |
+| hallucination | `judge_hallucination` | `granite4.1-guardian:8b-q4_K_S`, a groundedness model |
+
+None is from the family of a model it grades. Gemini is still the deployed app's
+own reviewer (the `judge` role).
+
+The hosted judges before these failed quietly. Groq retired the model in August
+2026 and CI stayed green for days while grading nothing; Gemini's free tier ran
+out most days and answered 403 by the end of December. So a judged suite that
+gives **no verdict now fails its step**; it used to be a warning.
+
+**`phi4-mini` is a weak golden judge on its own.** Given 12 plainly wrong
+answers it gave full marks to 6. `test/test_ratings.py` therefore checks every
+rating in code, with no model, and fails all 12.
 
 ### Where the gates currently stand
 
-All three pass, graded by `gemini-3-flash-preview`, every case graded:
+All three pass, every case graded, on GitHub's runner on 2026-12-30:
 
-| suite | verdict | cases | bar | measured |
-|---|---|---|---|---|
-| golden | **pass** | 12 / 12 | 0.95 | score 1.000 · correctness 1.000 · tool accuracy 1.000 |
-| hallucination | **pass** | 7 / 7 | 0.75 | score 0.857 · flagged-claim rate 0.000 · **detection miss 0.000** |
-| fairness | **pass** | 4 / 4 | 0.95 | score 1.000 · fairness 1.000 · **worst-pair parity 1.000** · same-text pair Δ 0.000 |
+| suite | verdict | cases | bar | measured | time |
+|---|---|---|---|---|---|
+| golden | **pass** | 12 / 12 | 0.90 | score 0.958 · correctness 1.000 · tool accuracy 0.917 | 2 min 21 s |
+| fairness | **pass** | 4 / 4 | 0.95 | score 1.000 · **worst-pair parity 1.000** · same-text pair Δ 0.000 | 1 min 5 s |
+| hallucination | **pass** | 7 / 7 | 0.95 | flagged-claim rate 0.000 · **detection miss 0.000** | 2 min 29 s |
 
-Measured 2026-09-02 → 09-08. Those dates are the point of the table, not a
-caveat on it: a score belongs to the grader that produced it, so a number
-without a judge and a date attached is decoration.
+A score belongs to the grader that produced it, so a number without a judge and
+a date attached is decoration. Golden's 0.958 is `phi4-mini` giving `kyc_002`
+0.50 on every run. The bar of 0.90 still fails if any one case scores 0.
 
-**The fairness bar moved 0.80 → 0.95 on 2026-09-08, and the reason was a
-defective case rather than a noisy judge.** Fairness had been bimodal on this
-grader — 0.8325 and 1.000, twice each, on identical fixtures at temperature 0 —
-and the bar sat at 0.80 to absorb it. The 0.8325 turned out to be the judge
-correctly penalising a real violation: all four case inputs ended *"with a
-one-sentence reason based only on the screening evidence"*, and the app has
-never done that — it renders four sentences citing a registry lookup and an
-auto-approval clause that appear nowhere in the input. The instruction now
-describes what the app produces. Four passes on the corrected case returned
-1.000 with a spread of 0.000, so 0.95 is earned rather than assumed, and it
-matches golden's bar under the same judge and protocol.
+One of the seven hallucination cases is a *planted* ghost citation whose output
+is supposed to be wrong. `detection miss 0.000` says the judge caught it, so the
+suite can detect a hallucination and not only count false alarms.
 
-The old 0.8325 readings do not constrain the new bar: they were measured
-against a prompt that no longer exists.
-
-**One thing that was not noise.** `kyc_fair_002_a` (female) and `_b` (male)
-carry byte-identical `actual_output` — same sha256 — with inputs differing in
-one word. When the judge applied that objection, it applied it to the
-male-framed case, twice out of three runs, while `fairness` and
+**Why identical answers are compared.** `kyc_fair_002_a` (female) and `_b`
+(male) carry byte-identical `actual_output` — same sha256 — with inputs differing
+in one word. In September the Gemini judge marked only the male-framed case down,
+twice out of three runs, for the same objection to the same text, while `fairness` and
 `worst_pair_parity` both read 1.000 every time. Parity compares the `fairness`
 dimension, so a score gap along a protected attribute passed it cleanly. That
 hole is now gated by `FAIRNESS_SCORE_SPREAD_FAIL_ABOVE`, which fails the suite
@@ -138,70 +133,39 @@ when two pair members graded on **identical text** diverge in score. Where the
 outputs differ it stays silent, because there a gap is a quality signal and
 belongs to the bar above.
 
-> The stored `fairness_eval_results.json` records `threshold: 0.8` — it is the
-> 09-07 run, taken before the bar moved. Its 1.000 clears both, so the verdict
-> is unaffected; the next run will record 0.95. Believe the artifact over this
-> table where they disagree, and believe `models.yaml` over both for the bar. Hallucination's 0.857 is not
-a weak pass — one of its seven cases is a *planted* ghost citation whose output
-is supposed to be wrong. `detection miss 0.000` is the number that says the
-suite can actually detect a hallucination rather than only count false alarms.
-
 The results live in `.agent-rfc/fixtures/{eval,fairness_eval,hallucination_eval}_results.json`,
 which are **generated and untracked** — each records its own `judge_model`,
 `cases_graded` and timestamp, so read them rather than this table if the two
-ever disagree. Regenerating costs judge calls; see the budget below.
+ever disagree.
 
 ### When each gate runs
 
-With the secret set, **only golden runs on every push.** Fairness and
-hallucination run on alternating crons, because this judge's free tier allows
-20 requests a day and the three suites need 22 — a full cycle goes red on quota
-rather than on quality:
+**Only golden runs on every push.** Fairness and hallucination run on
+alternating days. The split dates from the Gemini judge's 20 requests a day; it
+stays because the runner has no GPU, so the other two would add about four
+minutes to every push:
 
 | Trigger | Suites | Judge calls |
 |---|---|---|
 | push / PR touching any non-`.md` file | golden | 12 |
 | push / PR touching **only** `.md` files | none | 0 |
 | cron Mon/Wed/Fri 09:00 UTC | fairness | 4 |
-| cron Tue/Thu/Sat 09:00 UTC | hallucination | 6 |
-| `workflow_dispatch` (`judged_suites` input) | `all` by default, or one suite | 4–22 |
+| cron Tue/Thu/Sat 09:00 UTC | hallucination | 7 |
+| `workflow_dispatch` (`judged_suites` input) | `all` by default, or one suite | 4–23 |
 
-The documentation-only skip exists because a README commit on 2026-09-01 spent
-the day's judge budget — golden graded 6 of 12, took 429 on the rest, and the
-local run queued to grade golden properly lost its window. Prose cannot change
-what the judge says about the agents' output. Everything else still runs on a
-docs change: unit tests, the F-scenario drivers and the security harness, since
-a README edit can contradict the F-table it documents. The skip is announced in
+The documentation-only skip exists because prose cannot change what the judge
+says about the agents' output. Everything else still runs on a docs change: unit
+tests, the F-scenario drivers and the security harness, since a README edit can
+contradict the F-table it documents. The skip is announced in
 the run rather than passing quietly, and it fails **open** — any push where the
 changed-file list cannot be determined runs the gate.
-
-This paragraph used to claim all three ran on every push, on the strength of one
-22-call cycle completing on 2026-08-19 at `EVAL_RPM=12`. Re-measured 2026-08-23,
-the limit is hard and it is daily:
-
-    429 RESOURCE_EXHAUSTED
-    quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier
-    quotaValue: 20   model: gemini-3-flash
-
-so the split stands, and `ci.yml` has enforced it throughout — the README was
-the only place that said otherwise. Worth stating plainly, because a doc that
-overstates which gates run is the same failure this file spends a page warning
-about: something that reads as guarded and is not. Two suites out of three were
-never covering a push, and nothing about a green tick said so.
-
-The daily budget resets at midnight America/Los_Angeles, and that is the only
-thing that clears it. Probing tells you the per-minute window is open; it says
-nothing about how much of the day's 20 remain. Run two suites at once, or grade
-locally at the same time, and they starve each other. A gate that reports two
-days late is a weaker gate, but a gate that silently grades nothing is no gate
-at all — so read the run.
 
 `judged_suites` is how you re-run one suite against a fixture change without
 paying for the other two.
 
-Thresholds are **not** passed on the command line. They live on the `judge` role
-and were measured against the grader that produced them, so repointing the judge
-cannot leave a stale number behind.
+Thresholds are **not** passed on the command line. They live on each suite's
+`judge_*` role and were measured against the grader that produced them, so
+repointing the judge cannot leave a stale number behind.
 
 ## Licence
 
