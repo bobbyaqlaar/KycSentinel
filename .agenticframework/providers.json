@@ -5,7 +5,7 @@
     "gate": {
       "command": "agentsmith gate",
       "version": "^4",
-      "setup": "bobbyaqlaar/AgentSmithPvt/.github/actions/setup-agentsmith@v4.1.3"
+      "setup": "bobbyaqlaar/AgentSmithPvt/.github/actions/setup-agentsmith@v4.1.4"
     },
     "rules": {
       "command": "agentsmith rules",

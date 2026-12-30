@@ -15,7 +15,7 @@
 # pinned to the same tag; this line is what a standalone `docker build` /
 # Cloud Run `--source` deploy resolves, since those only have this repo's own
 # tree to work with.
-agentsmith-runtime[temporal,postgres,hitl] @ git+https://github.com/bobbyaqlaar/AgentSmithPvt@v4.1.3
+agentsmith-runtime[temporal,postgres,hitl] @ git+https://github.com/bobbyaqlaar/AgentSmithPvt@v4.1.4
 
 # Direct deps of this app's own code (the runtime brings its own).
 pydantic>=2.0,<3.0
